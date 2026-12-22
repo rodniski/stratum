@@ -9,7 +9,7 @@ import {
   signal,
   ZigKernel,
 } from "@stratum/core";
-import { createGpuEngine, type GpuEngine } from "@stratum/gpu";
+import { createGpuEngine, type GpuEngine, type SceneMode } from "@stratum/gpu";
 
 export interface StopDef {
   index: number;
@@ -28,7 +28,7 @@ export const STOPS: readonly StopDef[] = [
     numeral: "0",
     name: "RDNSK",
     subtitle: "Guilherme Rodniski · Software Engineer",
-    formation: "The Source · 65,536 GPU motes",
+    formation: "The Spring · Stone Hall Open to the Sea",
     notes: [],
   },
   {
@@ -37,12 +37,12 @@ export const STOPS: readonly StopDef[] = [
     numeral: "I",
     name: "Designs",
     subtitle: "Systems, interfaces, and engines built by hand.",
-    formation: "The Atelier · Precision Astrolabe",
+    formation: "The Atelier · Drafting Table & Models",
     notes: [
       {
         title: "Stratum Engine",
-        meta: "2026 · Zig Wasm + WebGPU + .rdnk",
-        body: "Zero-VDOM UI runtime, deterministic ownership scopes, 256-byte zero-copy Zig physics kernel, and a 3-layer MLP neural field evaluated inside a 65,536-particle WGSL compute shader.",
+        meta: "2026 · Zig Wasm + Native WebGPU Splat + Procedural 3D + .rdnk",
+        body: "Zero-VDOM UI runtime, deterministic ownership scopes, 17 KB Zig physics kernel, native 1.18M WebGPU Gaussian Splat + living water video, procedural raymarched twin, and a 3-layer GPU Neural MLP.",
       },
       {
         title: "Vetro",
@@ -57,12 +57,12 @@ export const STOPS: readonly StopDef[] = [
     numeral: "II",
     name: "Writing",
     subtitle: "Essays on UI craft, systems engineering, and first principles.",
-    formation: "The Archive · Stone Monoliths",
+    formation: "The Library · Double-Height Colonnade",
     notes: [
       {
         title: "Care is a craft, and it shows in the details",
         meta: "Architecture · WebGPU · Ownership",
-        body: "Replacing five overlapping frontend libraries with one deterministic Zig clock, scoped GPU buffers, and native HTML.",
+        body: "Replacing Three.js, Spark (3.4 MB), React, GSAP, and Lenis with one deterministic Zig clock, scoped WebGPU buffers, and native HTML.",
       },
     ],
   },
@@ -72,7 +72,7 @@ export const STOPS: readonly StopDef[] = [
     numeral: "III",
     name: "Meditations",
     subtitle: "Dated notes from the workshop.",
-    formation: "The Sea · Sculptural Horizon",
+    formation: "The Sea · Leather Armchair by the Waves",
     notes: [
       {
         title: "I · Do not build things just to build them",
@@ -93,6 +93,8 @@ export function stopIndexForPath(pathname: string): number {
 export interface LiveTelemetry {
   backend: string;
   adapter: string;
+  sceneMode: SceneMode;
+  splatStatus: string;
   fps: number;
   wasmKb: string;
   zigMicros: string;
@@ -108,11 +110,11 @@ export interface LiveTelemetry {
 export interface StageController {
   readonly ready: Signal<boolean>;
   readonly activeStop: Signal<number>;
+  readonly sceneMode: Signal<SceneMode>;
   readonly neuralStrength: Signal<number>;
   readonly neuralPreset: Signal<NeuralPreset>;
   readonly telemetry: Signal<LiveTelemetry>;
-  readonly parallaxX: Signal<number>;
-  readonly parallaxY: Signal<number>;
+  setSceneMode(mode: SceneMode): void;
   setPreset(preset: NeuralPreset): void;
   setNeuralStrength(val: number): void;
   trainLive(steps?: number): void;
@@ -120,10 +122,6 @@ export interface StageController {
   exportWeightsFile(): void;
 }
 
-/**
- * Bootstraps the full Stratum Engine inside a single Scope:
- *   Zig Wasm Kernel <-> Zero-Copy FrameUniforms <-> WebGPU Compute & Neural Field <-> DOM
- */
 export function createStage(
   scope: Scope,
   canvas: HTMLCanvasElement,
@@ -131,16 +129,17 @@ export function createStage(
 ): StageController {
   const ready = signal(false);
   const activeStop = signal(stopIndexForPath(router.path()));
-  const neuralStrength = signal(1.0);
+  const sceneMode = signal<SceneMode>("splat");
+  const neuralStrength = signal(0.75);
   const neuralPreset = signal<NeuralPreset>("spring");
-  const parallaxX = signal(0);
-  const parallaxY = signal(0);
 
   const neural = new NeuralField("spring");
 
   const telemetry = signal<LiveTelemetry>({
     backend: "booting...",
     adapter: "initializing",
+    sceneMode: "splat",
+    splatStatus: "decoding .sog...",
     fps: 0,
     wasmKb: "0.0",
     zigMicros: "0.0",
@@ -160,13 +159,19 @@ export function createStage(
 
   const refreshTelemetry = () => {
     if (!kernel || !gpu) return;
+    const t = gpu.telemetry;
+    const splatStatus = t.splatReady
+      ? `${(t.splatCount / 1_000_000).toFixed(2)}M · ${t.splatDecodeMs}ms${t.livingVideo ? " · LIVE" : ""}`
+      : "decoding .sog...";
     telemetry.set({
-      backend: gpu.telemetry.backend,
-      adapter: gpu.telemetry.adapterName,
-      fps: gpu.telemetry.fps,
+      backend: t.backend,
+      adapter: t.adapterName,
+      sceneMode: t.sceneMode,
+      splatStatus,
+      fps: t.fps,
       wasmKb: (kernel.telemetry.wasmBytes / 1024).toFixed(2),
       zigMicros: kernel.telemetry.avgStepMicros.toFixed(1),
-      particles: gpu.telemetry.particleCount,
+      particles: t.particleCount,
       neuralSource: neural.sourceLabel,
       neuralLoss: neural.trainSteps > 0 ? neural.lastLoss.toFixed(4) : "—",
       neuralSteps: neural.trainSteps,
@@ -176,7 +181,6 @@ export function createStage(
     });
   };
 
-  // Sync route changes to Zig camera stops without unmounting anything
   router.path.subscribe(scope, (pathname) => {
     const idx = stopIndexForPath(pathname);
     activeStop.set(idx);
@@ -184,7 +188,6 @@ export function createStage(
     kernel?.setStop(idx, false);
   });
 
-  // Pointer tracking -> Zig kernel NDC space
   scope.listen(
     window,
     "pointermove",
@@ -196,7 +199,6 @@ export function createStage(
     { passive: true },
   );
 
-  // Smooth wheel journey on the landing route (scroll morphs all 4 formations)
   scope.listen(
     window,
     "wheel",
@@ -215,7 +217,6 @@ export function createStage(
     { passive: true },
   );
 
-  // Resize ownership
   const onResize = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -224,24 +225,23 @@ export function createStage(
   };
   scope.listen(window, "resize", onResize, { passive: true });
 
-  // Respect prefers-reduced-motion
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   const syncMotion = () => kernel?.setReducedMotion(mq.matches);
   mq.addEventListener("change", syncMotion);
   scope.onCleanup(() => mq.removeEventListener("change", syncMotion));
 
-  // Async boot of Zig Wasm + WebGPU Engine inside this scope
   const boot = async () => {
     const k = await ZigKernel.load("/stratum-kernel.wasm");
     if (scope.disposed) return;
 
     k.init(window.innerWidth, window.innerHeight);
+    k.setMode(sceneMode.peek());
     k.setReducedMotion(mq.matches);
     const startStop = stopIndexForPath(router.path.peek());
     k.setStop(startStop, true);
     kernel = k;
 
-    const engine = await createGpuEngine(scope, canvas, k, neural);
+    const engine = await createGpuEngine(scope, canvas, k, neural, sceneMode.peek());
     if (scope.disposed) return;
 
     engine.resize(window.innerWidth, window.innerHeight);
@@ -254,14 +254,8 @@ export function createStage(
     scope.raf((dt) => {
       const dirty = k.step(dt);
       engine.renderFrame();
-
-      if (dirty & DIRTY_DOM) {
-        parallaxX.set(k.domParallaxX);
-        parallaxY.set(k.domParallaxY);
-      }
-
       hudTick++;
-      if (hudTick % 15 === 0) {
+      if ((dirty & DIRTY_DOM && hudTick % 12 === 0) || hudTick % 20 === 0) {
         refreshTelemetry();
       }
     });
@@ -274,11 +268,16 @@ export function createStage(
   return {
     ready,
     activeStop,
+    sceneMode,
     neuralStrength,
     neuralPreset,
     telemetry,
-    parallaxX,
-    parallaxY,
+
+    setSceneMode(mode) {
+      sceneMode.set(mode);
+      gpu?.setSceneMode(mode);
+      refreshTelemetry();
+    },
 
     setPreset(preset) {
       neuralPreset.set(preset);
@@ -294,7 +293,6 @@ export function createStage(
     },
 
     trainLive(steps = 60) {
-      // Online backpropagation training the 3-layer MLP toward a sculpted golden vortex
       const stop = activeStop.peek();
       for (let s = 0; s < steps; s++) {
         const theta = (s / steps) * Math.PI * 2;
@@ -303,7 +301,6 @@ export function createStage(
         const y = ((s % 7) - 3) * 0.25;
         const z = Math.sin(theta) * r;
         const inp = [x, y, z, Math.sin(theta), Math.cos(theta), 0, 0, stop / 3];
-        // Target force: tangential orbital lift + golden glow
         const target: [number, number, number, number] = [
           -Math.sin(theta) * 0.85,
           Math.cos(theta * 2) * 0.55 + 0.2,

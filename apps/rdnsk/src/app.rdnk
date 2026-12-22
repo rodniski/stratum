@@ -22,14 +22,18 @@ derived metrics = stage.telemetry()
 ensure currentStopIndex() >= 0 && currentStopIndex() < STOPS.length
 ensure stage.neuralStrength() >= 0 && stage.neuralStrength() <= 2.5
 
-// Keyboard shortcut: N toggles the Stratum Engine & Neural Lab drawer
+// Keyboard shortcuts: N toggles Engine & Neural Lab, M switches Splat vs Procedural 3D Hall
 scope.listen(window, "keydown", (e) => {
-  if (e.key.toLowerCase() === "n" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-    labOpen.set((v) => !v);
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "n") labOpen.set((v) => !v);
+  if (k === "m") {
+    stage.setSceneMode(stage.sceneMode() === "splat" ? "procedural" : "splat");
   }
 });
 
 const toggleLab = () => labOpen.set((v) => !v);
+const pickMode = (mode: "splat" | "procedural") => () => stage.setSceneMode(mode);
 const selectPreset = (preset: NeuralPreset) => () => stage.setPreset(preset);
 const onGainInput = (e: Event) => {
   const val = Number((e.target as HTMLInputElement).value);
@@ -63,6 +67,10 @@ view {
         a.nav-link(href="/works", data-active={currentStopIndex() === 1}, @click=goStop("/works")) "I · Designs"
         a.nav-link(href="/writing", data-active={currentStopIndex() === 2}, @click=goStop("/writing")) "II · Writing"
         a.nav-link(href="/meditations", data-active={currentStopIndex() === 3}, @click=goStop("/meditations")) "III · Meditations"
+        div.mode-switch(role="group", aria-label="Render Engine") {
+          button.mode-btn(type="button", data-active={stage.sceneMode() === "splat"}, @click=pickMode("splat")) "Splat WebGPU"
+          button.mode-btn(type="button", data-active={stage.sceneMode() === "procedural"}, @click=pickMode("procedural")) "Procedural 3D"
+        }
         button.lab-toggle(type="button", data-open={labOpen()}, @click=toggleLab) {
           span.dot
           span "Engine & Neural"
@@ -125,8 +133,8 @@ view {
           strong.m-val { metrics().wasmKb + " KB · " + metrics().zigMicros + " µs" }
         }
         div.metric {
-          span.m-label "Compute Grid"
-          strong.m-val { metrics().particles.toLocaleString() + " pts" }
+          span.m-label "Native Splat"
+          strong.m-val { metrics().splatStatus }
         }
         div.metric {
           span.m-label "Contracts"
@@ -217,8 +225,36 @@ style {
 
   .nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1.5rem;
+    gap: 1.1rem;
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    padding: 0.18rem;
+    border: 1px solid var(--gold-line);
+    border-radius: 999px;
+    background: rgba(18, 14, 11, 0.65);
+    backdrop-filter: blur(10px);
+  }
+
+  .mode-btn {
+    padding: 0.3rem 0.7rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--marble-dim);
+    cursor: pointer;
+    transition: background 180ms ease, color 180ms ease;
+  }
+
+  .mode-btn[data-active] {
+    background: rgba(214, 174, 94, 0.22);
+    color: var(--gold);
   }
 
   .nav-link {

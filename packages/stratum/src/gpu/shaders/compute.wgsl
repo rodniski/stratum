@@ -210,17 +210,42 @@ fn formation_sea(idx: u32, seed: f32, t: f32) -> vec3<f32> {
   }
 }
 
-fn target_position(idx: u32, seed: f32, t: f32, progress: f32) -> vec3<f32> {
-  let clamped = clamp(progress, 0.0, 3.0);
-  if (clamped < 1.0) {
-    let f = smoothstep(0.0, 1.0, clamped);
-    return mix(formation_source(idx, seed, t), formation_atelier(idx, seed, t), f);
-  } else if (clamped < 2.0) {
-    let f = smoothstep(0.0, 1.0, clamped - 1.0);
-    return mix(formation_atelier(idx, seed, t), formation_archive(idx, seed, t), f);
+fn target_position(idx: u32, seed: f32, t: f32, progress: f32, scene_mode: f32) -> vec3<f32> {
+  let r3 = hash31(seed);
+
+  // Mode 0 (Native WebGPU Splat Hall): golden skylight dust motes + rising waterfall mist
+  // positioned inside the SHARP metric hall coordinates (z in [-9.0, -1.6])
+  if (scene_mode < 0.5) {
+    let band = idx % 10u;
+    if (band < 4u) {
+      // Mist & sunlit droplets rising gently above the stepped central stone waterfall
+      let phase = fract(r3.x + t * 0.11);
+      let x = (r3.y - 0.5) * 1.9;
+      let z = -2.4 - r3.z * 5.2;
+      let y = -1.15 + phase * 1.15 + sin(t * 0.8 + x * 2.0) * 0.08;
+      return vec3<f32>(x, y, z);
+    } else {
+      // Sunbeams of warm dust motes drifting diagonally down from the glass skylight
+      let x = (r3.x - 0.5) * 6.8;
+      let y = -1.1 + r3.y * 3.4 + sin(t * 0.25 + seed * TAU) * 0.18;
+      let z = -1.8 - r3.z * 6.8;
+      return vec3<f32>(x, y, z);
+    }
+  }
+
+  // Mode 1 (Procedural 3D Hall): sunlit motes & cascading water mist inside the procedural interior
+  let band = idx % 10u;
+  if (band < 4u) {
+    let phase = fract(r3.x + t * 0.14);
+    let x = (r3.y - 0.5) * 2.8;
+    let z = -4.5 + r3.z * 10.0;
+    let y = 0.05 + phase * 1.65;
+    return vec3<f32>(x, y, z);
   } else {
-    let f = smoothstep(0.0, 1.0, clamped - 2.0);
-    return mix(formation_archive(idx, seed, t), formation_sea(idx, seed, t), f);
+    let x = (r3.x - 0.5) * 10.5;
+    let y = 0.4 + r3.y * 5.2 + sin(t * 0.3 + seed * TAU) * 0.25;
+    let z = -7.5 + r3.z * 14.5;
+    return vec3<f32>(x, y, z);
   }
 }
 
@@ -237,12 +262,13 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let t = select(u.time_params.x, 0.0, reduced);
   let dt = clamp(u.time_params.y, 0.001, 0.033);
   let progress = u.time_params.z;
+  let scene_mode = u.time_params.w;
 
   var pos = p.pos_life.xyz;
   var vel = p.vel_seed.xyz;
 
-  // 1. Target architectural formation spring attraction
-  let goal = target_position(idx, seed, t, progress);
+  // 1. Target atmospheric formation spring attraction
+  let goal = target_position(idx, seed, t, progress, scene_mode);
   let to_goal = goal - pos;
   var acc = to_goal * 4.8;
 
