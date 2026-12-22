@@ -39,6 +39,10 @@ const onGainInput = (e: Event) => {
   const val = Number((e.target as HTMLInputElement).value);
   stage.setNeuralStrength(val);
 };
+const onPainterlyInput = (e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value);
+  stage.setPainterly(val);
+};
 const onUploadWeights = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
@@ -158,6 +162,11 @@ view {
           button.chip(type="button", data-active={stage.neuralPreset() === "cathedral"}, @click=selectPreset("cathedral")) "Cathedral"
           button.chip(type="button", data-active={stage.neuralPreset() === "tidal"}, @click=selectPreset("tidal")) "Tidal"
           button.chip(type="button", data-active={stage.neuralPreset() === "attractor"}, @click=selectPreset("attractor")) "Attractor"
+        }
+
+        label.slider-row {
+          span { "Art ↔ Realism (resolves on approach): " + stage.painterly().toFixed(2) }
+          input(type="range", min="0", max="1.6", step="0.05", value={stage.painterly()}, @input=onPainterlyInput)
         }
 
         label.slider-row {

@@ -28,6 +28,7 @@ export interface GpuEngineTelemetry {
 export interface GpuEngine {
   readonly telemetry: GpuEngineTelemetry;
   setSceneMode(mode: SceneMode): void;
+  setPainterly(amount: number): void;
   setNeuralStrength(strength: number): void;
   uploadNeuralWeights(): void;
   resize(width: number, height: number): void;
@@ -247,6 +248,7 @@ function createWebGpuBackend(
 
   // 8. Path 1: Native WebGPU SOG v2 Gaussian Splatting + Living Water Video (streams in async!)
   let splatPass: SplatPass | null = null;
+  let pendingPainterly = 0.85;
   const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
   const adapterName = info?.description || info?.architecture || "WebGPU Hardware";
 
@@ -272,6 +274,7 @@ function createWebGpuBackend(
     .then((pass) => {
       if (scope.disposed) return;
       splatPass = pass;
+      pass.setPainterly(pendingPainterly);
       telemetry.splatReady = true;
       telemetry.splatCount = pass.splatCount;
       telemetry.splatDecodeMs = Math.round(pass.decodeMs);
@@ -294,6 +297,10 @@ function createWebGpuBackend(
       setSceneModeVal(mode);
       telemetry.sceneMode = mode;
       kernel.setMode(mode);
+    },
+    setPainterly(amount) {
+      pendingPainterly = amount;
+      splatPass?.setPainterly(amount);
     },
     setNeuralStrength(strength) {
       setNeuralStrengthVal(strength);
@@ -414,6 +421,7 @@ function createCanvas2DFallback(
       telemetry.sceneMode = mode;
       kernel.setMode(mode);
     },
+    setPainterly() {},
     setNeuralStrength: setNeuralStrengthVal,
     uploadNeuralWeights() {},
     resize(width, height) {

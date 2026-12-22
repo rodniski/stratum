@@ -111,10 +111,12 @@ export interface StageController {
   readonly ready: Signal<boolean>;
   readonly activeStop: Signal<number>;
   readonly sceneMode: Signal<SceneMode>;
+  readonly painterly: Signal<number>;
   readonly neuralStrength: Signal<number>;
   readonly neuralPreset: Signal<NeuralPreset>;
   readonly telemetry: Signal<LiveTelemetry>;
   setSceneMode(mode: SceneMode): void;
+  setPainterly(val: number): void;
   setPreset(preset: NeuralPreset): void;
   setNeuralStrength(val: number): void;
   trainLive(steps?: number): void;
@@ -130,6 +132,7 @@ export function createStage(
   const ready = signal(false);
   const activeStop = signal(stopIndexForPath(router.path()));
   const sceneMode = signal<SceneMode>("splat");
+  const painterly = signal(0.95);
   const neuralStrength = signal(0.75);
   const neuralPreset = signal<NeuralPreset>("spring");
 
@@ -245,6 +248,7 @@ export function createStage(
     if (scope.disposed) return;
 
     engine.resize(window.innerWidth, window.innerHeight);
+    engine.setPainterly(painterly.peek());
     engine.setNeuralStrength(neuralStrength.peek());
     gpu = engine;
     ready.set(true);
@@ -269,6 +273,7 @@ export function createStage(
     ready,
     activeStop,
     sceneMode,
+    painterly,
     neuralStrength,
     neuralPreset,
     telemetry,
@@ -277,6 +282,12 @@ export function createStage(
       sceneMode.set(mode);
       gpu?.setSceneMode(mode);
       refreshTelemetry();
+    },
+
+    setPainterly(val) {
+      const clamped = Math.min(Math.max(val, 0), 1.8);
+      painterly.set(clamped);
+      gpu?.setPainterly(clamped);
     },
 
     setPreset(preset) {

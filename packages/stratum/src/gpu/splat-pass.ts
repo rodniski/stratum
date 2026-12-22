@@ -8,6 +8,7 @@ export interface SplatPass {
   readonly splatCount: number;
   readonly decodeMs: number;
   readonly livingActive: boolean;
+  setPainterly(amount: number): void;
   draw(rpass: GPURenderPassEncoder, width: number, height: number): void;
 }
 
@@ -223,6 +224,7 @@ export async function createSplatPass(
   let lastSortCy = 0;
   let lastSortCz = 0;
   let framesSinceSort = 0;
+  let painterlyAmount = 0.85;
 
   const writeViewMatrix = (
     ex: number,
@@ -279,6 +281,9 @@ export async function createSplatPass(
     get livingActive() {
       return videoHasFrame && !video.paused;
     },
+    setPainterly(amount: number) {
+      painterlyAmount = Math.min(Math.max(amount, 0), 2.0);
+    },
     draw(rpass, width, height) {
       const f = kernel.frame;
       const ex = f[32] ?? 0;
@@ -327,7 +332,7 @@ export async function createSplatPass(
       paramsData[20] = lensX;
       paramsData[21] = lensY;
       paramsData[22] = videoHasFrame ? 1.0 : 0.0;
-      paramsData[23] = 1.0;
+      paramsData[23] = painterlyAmount;
       device.queue.writeBuffer(paramsBuffer, 0, paramsData);
 
       rpass.setPipeline(pipeline);

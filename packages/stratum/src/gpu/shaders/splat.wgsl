@@ -1,17 +1,20 @@
-// Stratum Native WebGPU 3D Gaussian Splatting + Zero-Copy Living Video Shader
+// Stratum Native WebGPU 3D Gaussian Splatting:
+//   "Living Painting -> Photorealism on Approach"
 //
-// Projects 1.18M 3D Gaussians (decoded directly from PlayCanvas SOG v2) using
-// EWA splatting Jacobian projection in WGSL, and repaints moving water/leaves/sea
-// straight from an HTMLVideoElement via WebGPU's zero-copy `texture_external`.
+// Renders 1.18M 3D Gaussians decoded bit-exactly from PlayCanvas SOG v2,
+// repaints living cascading water/leaves/sea via GPU-to-GPU video texture,
+// and blends seamlessly between directional impressionist oil brushstrokes
+// (at distance / periphery) and razor-sharp photorealism (as you approach
+// a wing or rest your cursor over a detail).
 
 struct FrameUniforms {
   view_proj: mat4x4<f32>,
   inv_view_proj: mat4x4<f32>,
   camera_pos: vec4<f32>,    // xyz, fov_rad
   camera_target: vec4<f32>, // xyz, aspect
-  pointer: vec4<f32>,
+  pointer: vec4<f32>,       // raw_x, raw_y, smooth_x, smooth_y
   pointer_world: vec4<f32>,
-  time_params: vec4<f32>,
+  time_params: vec4<f32>,   // time, dt, scroll_progress, scene_mode
   scene_params: vec4<f32>,  // active_stop, prev_stop, transition_t, reduced_motion
   dom_sync_a: vec4<f32>,
   dom_sync_b: vec4<f32>,
@@ -20,7 +23,7 @@ struct FrameUniforms {
 struct SplatParams {
   view: mat4x4<f32>,        // 64 bytes: view matrix for EWA Jacobian
   viewport: vec4<f32>,      // width, height, focal_x, focal_y
-  video_lens: vec4<f32>,    // lens_x, lens_y, has_video, splat_scale
+  video_lens: vec4<f32>,    // lens_x, lens_y, has_video, painterly_amount
 };
 
 struct GpuSplat {
@@ -43,7 +46,15 @@ struct VsOut {
   @builtin(position) clip: vec4<f32>,
   @location(0) conic_uv: vec2<f32>,
   @location(1) color: vec4<f32>,
+  @location(2) painterly: f32,
+  @location(3) brush_seed: f32,
 };
+
+fn hash13(p3: vec3<f32>) -> f32 {
+  var p = fract(p3 * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
 
 @vertex
 fn vs_splat(
@@ -64,15 +75,16 @@ fn vs_splat(
   let g = splats[splat_idx];
   let world_pos = g.pos_alpha.xyz;
 
-  // View space position (right-handed: camera looks down -Z, so visible points have view_pos.z < 0)
+  // View space position (right-handed: camera looks down -Z, visible points have depth > 0)
   let view_pos = sp.view * vec4<f32>(world_pos, 1.0);
   let depth = -view_pos.z;
 
-  // Cull behind camera or too close
   if (depth < 0.08) {
     out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     out.conic_uv = vec2<f32>(0.0);
     out.color = vec4<f32>(0.0);
+    out.painterly = 0.0;
+    out.brush_seed = 0.0;
     return out;
   }
 
@@ -81,6 +93,8 @@ fn vs_splat(
     out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     out.conic_uv = vec2<f32>(0.0);
     out.color = vec4<f32>(0.0);
+    out.painterly = 0.0;
+    out.brush_seed = 0.0;
     return out;
   }
 
@@ -89,8 +103,39 @@ fn vs_splat(
     out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     out.conic_uv = vec2<f32>(0.0);
     out.color = vec4<f32>(0.0);
+    out.painterly = 0.0;
+    out.brush_seed = 0.0;
     return out;
   }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // ART + REALISM CLARITY FIELD:
+  //   - Far / wide arrival view & screen periphery -> readable impressionist oil painting
+  //   - Stepping closer into a wing (I, II, III) or hovering with cursor -> resolves into
+  //     razor-sharp photorealism!
+  // ───────────────────────────────────────────────────────────────────────────
+  let max_art = clamp(sp.video_lens.w, 0.0, 2.0);
+  let aspect = max(u.camera_target.w, 0.35);
+
+  // 1. Approach factor: camera moving forward into a wing (`camera_pos.z < -0.1`) or closing lens
+  let approach = clamp((-u.camera_pos.z) * 1.45, 0.0, 1.0);
+  let lens_zoom = clamp((0.62 - u.camera_pos.w) * 2.4, 0.0, 1.0);
+  let proximity_clarity = clamp(max(approach, lens_zoom) * 0.88, 0.0, 0.92);
+
+  // 2. Cursor gaze focus lens: gently sharpens brushstrokes where you look/hover
+  let ptr_delta = vec2<f32>((ndc_center.x - u.pointer.z) * min(aspect, 1.4), ndc_center.y - u.pointer.w);
+  let gaze_dist = length(ptr_delta);
+  let gaze_clarity = (1.0 - smoothstep(0.14, 0.72, gaze_dist)) * 0.88;
+
+  // 3. Center readability bias: keeps the central stepped pool & focal subject clearly legible
+  let center_dist = length(ndc_center * vec2<f32>(0.85, 1.0));
+  let center_clarity = (1.0 - smoothstep(0.15, 1.15, center_dist)) * 0.32;
+
+  // 4. Metric depth focus: closer objects sharpen as you approach them
+  let near_clarity = (1.0 - smoothstep(1.8, 7.5, depth)) * (0.28 + approach * 0.55);
+
+  let clarity = clamp(max(max(proximity_clarity, gaze_clarity), center_clarity + near_clarity), 0.0, 1.0);
+  let painterly = clamp((1.0 - clarity) * max_art, 0.0, 1.6);
 
   // Reconstruct symmetric 3D world covariance matrix
   let cov3d = mat3x3<f32>(
@@ -105,13 +150,11 @@ fn vs_splat(
   let inv_z = 1.0 / depth;
   let inv_z2 = inv_z * inv_z;
 
-  // Clamp view xy ratio to prevent extreme covariance stretching at frustum edges
   let lim_x = 1.3 * (sp.viewport.x * 0.5) / fx;
   let lim_y = 1.3 * (sp.viewport.y * 0.5) / fy;
   let tx = clamp(view_pos.x * inv_z, -lim_x, lim_x) * depth;
   let ty = clamp(view_pos.y * inv_z, -lim_y, lim_y) * depth;
 
-  // Column-major 3x3 Jacobian (note: view space looks down -Z, so z = -depth)
   let J = mat3x3<f32>(
     vec3<f32>(fx * inv_z, 0.0, 0.0),
     vec3<f32>(0.0, fy * inv_z, 0.0),
@@ -127,17 +170,20 @@ fn vs_splat(
   let b = cov2d_full[0][1];
   let c = cov2d_full[1][1] + 0.3;
 
-  // Compute eigenvalues & eigenvectors of 2D screen-space covariance ellipse
-  // `sp.video_lens.w` controls Gaussian scale: 1.0 = sharp photoreal, 1.55 = painterly oil-brushstroke look!
-  let brush_scale = max(sp.video_lens.w, 0.5);
   let mid = 0.5 * (a + c);
   let disc = sqrt(max(0.01, (a - c) * (a - c) * 0.25 + b * b));
   let lam1 = max(0.1, mid + disc);
   let lam2 = max(0.1, mid - disc);
 
+  // Directional oil brushstroke shaping:
+  // Elongates the major axis along surface geometry while keeping silhouettes readable!
+  let seed = hash13(world_pos * 13.7);
+  let stroke_major = 1.0 + painterly * (1.25 + seed * 0.85);
+  let stroke_minor = 1.0 + painterly * (0.48 + seed * 0.25);
+
   let sigma_cutoff = 2.8;
-  let r1 = min(sqrt(lam1) * sigma_cutoff * brush_scale, 240.0);
-  let r2 = min(sqrt(lam2) * sigma_cutoff * brush_scale, 240.0);
+  let r1 = min(sqrt(lam1) * sigma_cutoff * stroke_major, 220.0);
+  let r2 = min(sqrt(lam2) * sigma_cutoff * stroke_minor, 180.0);
 
   let diag_vec = vec2<f32>(b, lam1 - a);
   var axis1 = vec2<f32>(1.0, 0.0);
@@ -146,14 +192,16 @@ fn vs_splat(
   }
   let axis2 = vec2<f32>(-axis1.y, axis1.x);
 
+  // Subtle organic brushstroke jitter in painterly regions (vanishes cleanly when sharp!)
+  let jitter_px = (vec2<f32>(seed - 0.5, fract(seed * 17.3) - 0.5)) * (painterly * 3.5);
   let corner = quad[vid];
-  let px_offset = (axis1 * (corner.x * r1) + axis2 * (corner.y * r2));
+  let px_offset = (axis1 * (corner.x * r1) + axis2 * (corner.y * r2)) + jitter_px;
   let ndc_offset = vec2<f32>(
     px_offset.x * (2.0 / sp.viewport.x),
     px_offset.y * (2.0 / sp.viewport.y)
   );
 
-  // Unpack base sRGB color
+  // Unpack base sRGB color (bit-exact from WebGPU WebP decode)
   let packed = bitcast<u32>(g.cov_b.z);
   var rgb = vec3<f32>(
     f32(packed & 0xffu) / 255.0,
@@ -161,7 +209,7 @@ fn vs_splat(
     f32((packed >> 16u) & 0xffu) / 255.0
   );
 
-  // Living video repaint: project SHARP OpenCV center (x, -y, -z) into video UV & apply frame delta!
+  // Living video repaint: project SHARP OpenCV center (x, -y, -z) into video UV & apply frame delta
   let cv_z = g.cov_b.w;
   let reduced = u.scene_params.w > 0.5;
   if (!reduced && sp.video_lens.z > 0.5 && cv_z > 0.05) {
@@ -180,9 +228,22 @@ fn vs_splat(
     }
   }
 
+  // Subtle Sorolla/Sargent warm oil-glaze pigment enrichment in painterly areas
+  if (painterly > 0.02) {
+    let luma = dot(rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let sat = mix(vec3<f32>(luma), rgb, 1.0 + painterly * 0.22);
+    // Slight warm impasto highlight & cool olive shadow depth
+    let glaze = mix(vec3<f32>(0.94, 0.96, 0.98), vec3<f32>(1.06, 1.01, 0.93), smoothstep(0.25, 0.8, luma));
+    // Gentle brushstroke tonal variation per dab so paint texture reads like real pigment
+    let dab_tone = 1.0 + (seed - 0.5) * 0.12 * min(painterly, 1.0);
+    rgb = clamp(mix(rgb, sat * glaze * dab_tone, min(painterly * 0.75, 0.85)), vec3<f32>(0.0), vec3<f32>(1.0));
+  }
+
   out.clip = vec4<f32>(ndc_center + ndc_offset, clip_center.z / clip_center.w, 1.0);
   out.conic_uv = corner * sigma_cutoff;
   out.color = vec4<f32>(rgb, g.pos_alpha.w);
+  out.painterly = painterly;
+  out.brush_seed = seed;
   return out;
 }
 
@@ -192,10 +253,24 @@ fn fs_splat(in: VsOut) -> @location(0) vec4<f32> {
   if (d2 > 7.84) {
     discard;
   }
-  let alpha = in.color.a * exp(-0.5 * d2);
+
+  // Exact smooth Gaussian profile when sharp (`painterly == 0`),
+  // blending into a textured bristle/oil-dab edge when painterly (`painterly > 0`)!
+  let gauss = exp(-0.5 * d2);
+  let bristle = sin(in.conic_uv.y * 4.5 + in.brush_seed * 6.283) * 0.16;
+  let dab = smoothstep(5.4, 1.6, d2 + bristle * 2.2) * (0.86 + 0.14 * cos(in.conic_uv.x * 2.4));
+  let shape = mix(gauss, dab, clamp(in.painterly * 0.65, 0.0, 0.72));
+
+  // Subtle linen canvas weave texture visible only in painterly strokes, vanishing as realism resolves
+  var rgb = in.color.rgb;
+  if (in.painterly > 0.08) {
+    let weave = (sin(in.clip.x * 1.45) * sin(in.clip.y * 1.45)) * 0.032 * min(in.painterly, 1.0);
+    rgb = clamp(rgb + vec3<f32>(weave), vec3<f32>(0.0), vec3<f32>(1.0));
+  }
+
+  let alpha = clamp(in.color.a * shape, 0.0, 1.0);
   if (alpha < 0.008) {
     discard;
   }
-  // Premultiplied alpha output for crisp back-to-front Gaussian blending
-  return vec4<f32>(in.color.rgb * alpha, alpha);
+  return vec4<f32>(rgb * alpha, alpha);
 }
