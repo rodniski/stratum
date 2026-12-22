@@ -110,32 +110,28 @@ fn vs_splat(
 
   // ───────────────────────────────────────────────────────────────────────────
   // ART + REALISM CLARITY FIELD:
-  //   - Far / wide arrival view & screen periphery -> readable impressionist oil painting
-  //   - Stepping closer into a wing (I, II, III) or hovering with cursor -> resolves into
-  //     razor-sharp photorealism!
+  //   - Arrival (`0 · Source`, wide view): unmistakable, legible impressionist oil painting
+  //     (broad directional brushstrokes aligned to 3D surface orientation + warm pigment glaze)
+  //   - Hovering with cursor: a soft gaze-focus reveals crisp photographic detail where you look
+  //   - Stepping closer into a wing (`I`, `II`, `III` or scroll): the whole scene smoothly
+  //     tightens its brushstrokes and crystallizes into razor-sharp photorealism!
   // ───────────────────────────────────────────────────────────────────────────
   let max_art = clamp(sp.video_lens.w, 0.0, 2.0);
   let aspect = max(u.camera_target.w, 0.35);
 
-  // 1. Approach factor: camera moving forward into a wing (`camera_pos.z < -0.1`) or closing lens
-  let approach = clamp((-u.camera_pos.z) * 1.45, 0.0, 1.0);
-  let lens_zoom = clamp((0.62 - u.camera_pos.w) * 2.4, 0.0, 1.0);
-  let proximity_clarity = clamp(max(approach, lens_zoom) * 0.88, 0.0, 0.92);
+  // 1. Approach factor: 0.0 at wide arrival (`scroll_progress == 0`), rises smoothly to 1.0 as you enter any wing
+  let journey_approach = smoothstep(0.08, 0.92, u.time_params.z);
+  let pos_approach = clamp((-u.camera_pos.z) * 1.8, 0.0, 1.0);
+  let proximity_clarity = max(journey_approach, pos_approach);
 
-  // 2. Cursor gaze focus lens: gently sharpens brushstrokes where you look/hover
-  let ptr_delta = vec2<f32>((ndc_center.x - u.pointer.z) * min(aspect, 1.4), ndc_center.y - u.pointer.w);
+  // 2. Cursor gaze focus lens: tight, silky spotlight that sharpens detail right where you look
+  let ptr_moved = clamp(length(u.pointer.zw) * 6.0 + u.pointer_world.w * 0.4, 0.0, 1.0);
+  let ptr_delta = vec2<f32>((ndc_center.x - u.pointer.z) * min(aspect, 1.5), ndc_center.y - u.pointer.w);
   let gaze_dist = length(ptr_delta);
-  let gaze_clarity = (1.0 - smoothstep(0.14, 0.72, gaze_dist)) * 0.88;
+  let gaze_clarity = (1.0 - smoothstep(0.08, 0.44, gaze_dist)) * (0.94 * ptr_moved);
 
-  // 3. Center readability bias: keeps the central stepped pool & focal subject clearly legible
-  let center_dist = length(ndc_center * vec2<f32>(0.85, 1.0));
-  let center_clarity = (1.0 - smoothstep(0.15, 1.15, center_dist)) * 0.32;
-
-  // 4. Metric depth focus: closer objects sharpen as you approach them
-  let near_clarity = (1.0 - smoothstep(1.8, 7.5, depth)) * (0.28 + approach * 0.55);
-
-  let clarity = clamp(max(max(proximity_clarity, gaze_clarity), center_clarity + near_clarity), 0.0, 1.0);
-  let painterly = clamp((1.0 - clarity) * max_art, 0.0, 1.6);
+  let clarity = clamp(max(proximity_clarity, gaze_clarity), 0.0, 1.0);
+  let painterly = clamp((1.0 - clarity) * max_art, 0.0, 1.8);
 
   // Reconstruct symmetric 3D world covariance matrix
   let cov3d = mat3x3<f32>(
@@ -176,14 +172,18 @@ fn vs_splat(
   let lam2 = max(0.1, mid - disc);
 
   // Directional oil brushstroke shaping:
-  // Elongates the major axis along surface geometry while keeping silhouettes readable!
+  // Creates cohesive, legible broad brushstrokes along each surface's principal axis,
+  // tightening cleanly back into exact EWA photorealistic Gaussians as `clarity -> 1`.
   let seed = hash13(world_pos * 13.7);
-  let stroke_major = 1.0 + painterly * (1.25 + seed * 0.85);
-  let stroke_minor = 1.0 + painterly * (0.48 + seed * 0.25);
+  let p_curve = painterly * painterly * 0.35 + painterly * 0.65;
+  let stroke_major = 1.0 + p_curve * (2.6 + seed * 1.4);
+  let stroke_minor = 1.0 + p_curve * (0.95 + seed * 0.45);
 
   let sigma_cutoff = 2.8;
-  let r1 = min(sqrt(lam1) * sigma_cutoff * stroke_major, 220.0);
-  let r2 = min(sqrt(lam2) * sigma_cutoff * stroke_minor, 180.0);
+  // Minimum visible brushstroke size in pixels when painterly, zero minimum when photorealistic
+  let min_stroke_px = p_curve * mix(4.5, 9.5, seed);
+  let r1 = min(max(sqrt(lam1) * sigma_cutoff * stroke_major, min_stroke_px * 1.45), 220.0);
+  let r2 = min(max(sqrt(lam2) * sigma_cutoff * stroke_minor, min_stroke_px * 0.65), 160.0);
 
   let diag_vec = vec2<f32>(b, lam1 - a);
   var axis1 = vec2<f32>(1.0, 0.0);
@@ -192,8 +192,8 @@ fn vs_splat(
   }
   let axis2 = vec2<f32>(-axis1.y, axis1.x);
 
-  // Subtle organic brushstroke jitter in painterly regions (vanishes cleanly when sharp!)
-  let jitter_px = (vec2<f32>(seed - 0.5, fract(seed * 17.3) - 0.5)) * (painterly * 3.5);
+  // Subtle organic brushstroke placement offset in painterly mode (vanishes when sharp)
+  let jitter_px = (vec2<f32>(seed - 0.5, fract(seed * 17.3) - 0.5)) * (p_curve * 5.0);
   let corner = quad[vid];
   let px_offset = (axis1 * (corner.x * r1) + axis2 * (corner.y * r2)) + jitter_px;
   let ndc_offset = vec2<f32>(
@@ -228,15 +228,16 @@ fn vs_splat(
     }
   }
 
-  // Subtle Sorolla/Sargent warm oil-glaze pigment enrichment in painterly areas
+  // Painterly pigment harmony (Sorolla/Sargent warm highlights, cohesive oil tones)
   if (painterly > 0.02) {
     let luma = dot(rgb, vec3<f32>(0.299, 0.587, 0.114));
-    let sat = mix(vec3<f32>(luma), rgb, 1.0 + painterly * 0.22);
-    // Slight warm impasto highlight & cool olive shadow depth
-    let glaze = mix(vec3<f32>(0.94, 0.96, 0.98), vec3<f32>(1.06, 1.01, 0.93), smoothstep(0.25, 0.8, luma));
-    // Gentle brushstroke tonal variation per dab so paint texture reads like real pigment
-    let dab_tone = 1.0 + (seed - 0.5) * 0.12 * min(painterly, 1.0);
-    rgb = clamp(mix(rgb, sat * glaze * dab_tone, min(painterly * 0.75, 0.85)), vec3<f32>(0.0), vec3<f32>(1.0));
+    // Gentle tonal grouping (subtle painterly posterization so strokes read as oil planes, never noisy)
+    let quant = floor(rgb * 14.0 + 0.5) / 14.0;
+    let grouped = mix(rgb, quant, min(painterly * 0.42, 0.55));
+    let sat = mix(vec3<f32>(luma), grouped, 1.0 + painterly * 0.26);
+    let glaze = mix(vec3<f32>(0.93, 0.95, 0.99), vec3<f32>(1.07, 1.01, 0.91), smoothstep(0.22, 0.78, luma));
+    let dab_tone = 1.0 + (seed - 0.5) * 0.16 * min(painterly, 1.2);
+    rgb = clamp(mix(rgb, sat * glaze * dab_tone, min(painterly * 0.85, 0.92)), vec3<f32>(0.0), vec3<f32>(1.0));
   }
 
   out.clip = vec4<f32>(ndc_center + ndc_offset, clip_center.z / clip_center.w, 1.0);
@@ -255,17 +256,18 @@ fn fs_splat(in: VsOut) -> @location(0) vec4<f32> {
   }
 
   // Exact smooth Gaussian profile when sharp (`painterly == 0`),
-  // blending into a textured bristle/oil-dab edge when painterly (`painterly > 0`)!
+  // transforming into crisp flat-tipped oil brushstrokes with bristle ridges when painterly!
   let gauss = exp(-0.5 * d2);
-  let bristle = sin(in.conic_uv.y * 4.5 + in.brush_seed * 6.283) * 0.16;
-  let dab = smoothstep(5.4, 1.6, d2 + bristle * 2.2) * (0.86 + 0.14 * cos(in.conic_uv.x * 2.4));
-  let shape = mix(gauss, dab, clamp(in.painterly * 0.65, 0.0, 0.72));
+  let bristle = sin(in.conic_uv.y * 5.2 + in.brush_seed * 6.283) * 0.28;
+  let dab = smoothstep(5.8, 2.2, d2 + bristle * 2.5) * (0.82 + 0.18 * cos(in.conic_uv.x * 2.6));
+  let shape = mix(gauss, dab, clamp(in.painterly * 0.85, 0.0, 0.90));
 
-  // Subtle linen canvas weave texture visible only in painterly strokes, vanishing as realism resolves
+  // Subtle linen canvas weave & impasto edge highlight visible only in painterly strokes
   var rgb = in.color.rgb;
-  if (in.painterly > 0.08) {
-    let weave = (sin(in.clip.x * 1.45) * sin(in.clip.y * 1.45)) * 0.032 * min(in.painterly, 1.0);
-    rgb = clamp(rgb + vec3<f32>(weave), vec3<f32>(0.0), vec3<f32>(1.0));
+  if (in.painterly > 0.06) {
+    let weave = (sin(in.clip.x * 1.25) * sin(in.clip.y * 1.25)) * 0.048 * min(in.painterly, 1.2);
+    let impasto_rim = smoothstep(2.2, 4.6, d2) * 0.045 * min(in.painterly, 1.0);
+    rgb = clamp(rgb + vec3<f32>(weave + impasto_rim), vec3<f32>(0.0), vec3<f32>(1.0));
   }
 
   let alpha = clamp(in.color.a * shape, 0.0, 1.0);
