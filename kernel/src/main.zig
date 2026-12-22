@@ -106,7 +106,9 @@ fn recomputeMatrices(dt: f32) void {
     const sway_y = engine.ptr_y.value * 0.30 * sway_scale;
 
     const eye = m.Vec3.init(base_pos.x + sway_x, base_pos.y + sway_y, base_pos.z);
-    const fov_rad = engine.cam_fov.value * (std.math.pi / 180.0);
+    // Widen vertical FOV gently on tall/portrait viewports so the full monument stays framed
+    const portrait_boost: f32 = if (aspect < 1.0) m.clamp(1.0 / @sqrt(@max(aspect, 0.32)), 1.0, 1.55) else 1.0;
+    const fov_rad = m.clamp(engine.cam_fov.value * portrait_boost, 34.0, 72.0) * (std.math.pi / 180.0);
 
     const view = m.lookAt(eye, base_target, m.Vec3.init(0.0, 1.0, 0.0));
     const proj = m.perspectiveWebGPU(fov_rad, aspect, 0.1, 160.0);
