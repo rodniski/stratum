@@ -49,6 +49,17 @@ input {
   color: inherit;
 }
 
+.hall-poster {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .stratum-canvas {
   position: fixed;
   inset: 0;

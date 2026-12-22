@@ -169,11 +169,15 @@ function invLog(v: number): number {
 }
 
 /**
- * Single-pass 12-bit (4096-bucket) counting sort back-to-front by camera forward dot product.
- * Sorts ~1.18M Gaussians in ~8-14 ms with zero allocations.
+ * Single-pass 14-bit (16,384-bucket) log-depth counting sort back-to-front.
+ * Delivers sub-millimeter sorting precision in dense foreground foliage (olive trees)
+ * while cleanly covering 330m distant sea cliffs with zero allocations.
  */
+const SORT_BUCKETS = 16384;
+const SORT_MAX_BUCKET = SORT_BUCKETS - 1;
+
 export class SplatDepthSorter {
-  private readonly buckets = new Uint32Array(4096);
+  private readonly buckets = new Uint32Array(SORT_BUCKETS);
   private readonly keys: Uint16Array;
   readonly order: Uint32Array;
   readonly count: number;
@@ -184,59 +188,48 @@ export class SplatDepthSorter {
     this.order = new Uint32Array(count);
   }
 
-  /** Sort Gaussians farthest-first along view forward vector `(fx, fy, fz)` from `(cx, cy, cz)`. */
+  /** Sort Gaussians farthest-first by Euclidean camera distance (avoids wide-angle edge swaps in foliage). */
   sort(
     positions: Float32Array,
     cx: number,
     cy: number,
     cz: number,
-    fx: number,
-    fy: number,
-    fz: number,
+    _fx: number,
+    _fy: number,
+    _fz: number,
   ): Uint32Array {
     const n = this.count;
     const buckets = this.buckets;
     const keys = this.keys;
     buckets.fill(0);
 
-    // 1. Find min/max log-depth along camera forward axis (sub-mm precision near foreground, covers 330m cliffs)
-    let minL = 1e9;
-    let maxL = -1e9;
+    // Log-distance bounds anchored at hall range [1.0m .. 340m] so zero buckets are wasted
+    const minL = 0.0; // ln(1.0)
+    const maxL = 5.86; // ln(350.0)
+    const invRange = SORT_MAX_BUCKET / (maxL - minL);
+
     for (let i = 0; i < n; i++) {
       const p3 = i * 3;
-      const d =
-        ((positions[p3] ?? 0) - cx) * fx +
-        ((positions[p3 + 1] ?? 0) - cy) * fy +
-        ((positions[p3 + 2] ?? 0) - cz) * fz;
-      const ld = Math.log(Math.max(d, 0.05));
-      if (ld < minL) minL = ld;
-      if (ld > maxL) maxL = ld;
-    }
-
-    const invRange = maxL > minL + 1e-5 ? 4095.0 / (maxL - minL) : 0;
-
-    // 2. Quantize log-depth (bucket 0 = FARTHEST, bucket 4095 = NEAREST for back-to-front blending)
-    for (let i = 0; i < n; i++) {
-      const p3 = i * 3;
-      const d =
-        ((positions[p3] ?? 0) - cx) * fx +
-        ((positions[p3 + 1] ?? 0) - cy) * fy +
-        ((positions[p3 + 2] ?? 0) - cz) * fz;
-      const ld = Math.log(Math.max(d, 0.05));
-      const b = 4095 - Math.min(4095, Math.max(0, ((ld - minL) * invRange) | 0));
+      const dx = (positions[p3] ?? 0) - cx;
+      const dy = (positions[p3 + 1] ?? 0) - cy;
+      const dz = (positions[p3 + 2] ?? 0) - cz;
+      // 0.5 * ln(d^2) == ln(d) without an extra sqrt per million splats!
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const ld = 0.5 * Math.log(d2 > 1.0 ? d2 : 1.0);
+      const b =
+        SORT_MAX_BUCKET -
+        Math.min(SORT_MAX_BUCKET, Math.max(0, ((ld - minL) * invRange) | 0));
       keys[i] = b;
       buckets[b] = (buckets[b] ?? 0) + 1;
     }
 
-    // 3. Prefix sum
     let sum = 0;
-    for (let b = 0; b < 4096; b++) {
+    for (let b = 0; b < SORT_BUCKETS; b++) {
       const c = buckets[b] ?? 0;
       buckets[b] = sum;
       sum += c;
     }
 
-    // 4. Scatter into output order array
     const order = this.order;
     for (let i = 0; i < n; i++) {
       const b = keys[i] ?? 0;

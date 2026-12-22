@@ -68,10 +68,10 @@ export async function createSplatPass(
     }),
   );
 
-  // 2. Load first-frame reference image into two matching GPUTextures (`firstTex` + `nowTex`)
+  // 2. Load first-frame reference image with standard sRGB matching video decode color space
   const firstRes = await fetch(urls.firstFrame, { signal: ctrl.signal });
   const firstBlob = await firstRes.blob();
-  const firstBitmap = await createImageBitmap(firstBlob, { colorSpaceConversion: "none" });
+  const firstBitmap = await createImageBitmap(firstBlob);
   const texW = firstBitmap.width;
   const texH = firstBitmap.height;
 
@@ -306,11 +306,10 @@ export async function createSplatPass(
         videoHasFrame = true;
       }
 
-      // Re-sort Gaussians when camera moves or turns
+      // Re-sort Gaussians smoothly when camera moves (14-bit Euclidean distance sort eliminates foliage popping)
       framesSinceSort++;
-      const dirDot = fxDir * lastSortFx + fyDir * lastSortFy + fzDir * lastSortFz;
       const posMove = Math.hypot(ex - lastSortCx, ey - lastSortCy, ez - lastSortCz);
-      if (framesSinceSort >= 6 && (dirDot < 0.996 || posMove > 0.1)) {
+      if (framesSinceSort >= 3 && posMove > 0.05) {
         framesSinceSort = 0;
         lastSortFx = fxDir;
         lastSortFy = fyDir;

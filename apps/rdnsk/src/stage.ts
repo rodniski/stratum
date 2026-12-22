@@ -9,7 +9,7 @@ import {
   signal,
   ZigKernel,
 } from "@stratum/core";
-import { createGpuEngine, type GpuEngine, type SceneMode } from "@stratum/gpu";
+import { createGpuEngine, type GpuEngine } from "@stratum/gpu";
 
 export interface StopDef {
   index: number;
@@ -41,8 +41,8 @@ export const STOPS: readonly StopDef[] = [
     notes: [
       {
         title: "Stratum Engine",
-        meta: "2026 · Zig Wasm + Native WebGPU Splat + Procedural 3D + .rdnk",
-        body: "Zero-VDOM UI runtime, deterministic ownership scopes, 17 KB Zig physics kernel, native 1.18M WebGPU Gaussian Splat + living water video, procedural raymarched twin, and a 3-layer GPU Neural MLP.",
+        meta: "2026 · Zig Wasm + Native WebGPU Splat + .rdnk",
+        body: "Zero-VDOM UI runtime, deterministic ownership scopes, 16 KB Zig physics kernel, native 1.18M WebGPU Gaussian Splat (living painting resolving into photorealism on approach), and a 3-layer GPU Neural MLP.",
       },
       {
         title: "Vetro",
@@ -93,7 +93,6 @@ export function stopIndexForPath(pathname: string): number {
 export interface LiveTelemetry {
   backend: string;
   adapter: string;
-  sceneMode: SceneMode;
   splatStatus: string;
   fps: number;
   wasmKb: string;
@@ -110,12 +109,10 @@ export interface LiveTelemetry {
 export interface StageController {
   readonly ready: Signal<boolean>;
   readonly activeStop: Signal<number>;
-  readonly sceneMode: Signal<SceneMode>;
   readonly painterly: Signal<number>;
   readonly neuralStrength: Signal<number>;
   readonly neuralPreset: Signal<NeuralPreset>;
   readonly telemetry: Signal<LiveTelemetry>;
-  setSceneMode(mode: SceneMode): void;
   setPainterly(val: number): void;
   setPreset(preset: NeuralPreset): void;
   setNeuralStrength(val: number): void;
@@ -131,7 +128,6 @@ export function createStage(
 ): StageController {
   const ready = signal(false);
   const activeStop = signal(stopIndexForPath(router.path()));
-  const sceneMode = signal<SceneMode>("splat");
   const painterly = signal(0.95);
   const neuralStrength = signal(0.75);
   const neuralPreset = signal<NeuralPreset>("spring");
@@ -141,7 +137,6 @@ export function createStage(
   const telemetry = signal<LiveTelemetry>({
     backend: "booting...",
     adapter: "initializing",
-    sceneMode: "splat",
     splatStatus: "decoding .sog...",
     fps: 0,
     wasmKb: "0.0",
@@ -169,7 +164,6 @@ export function createStage(
     telemetry.set({
       backend: t.backend,
       adapter: t.adapterName,
-      sceneMode: t.sceneMode,
       splatStatus,
       fps: t.fps,
       wasmKb: (kernel.telemetry.wasmBytes / 1024).toFixed(2),
@@ -238,13 +232,12 @@ export function createStage(
     if (scope.disposed) return;
 
     k.init(window.innerWidth, window.innerHeight);
-    k.setMode(sceneMode.peek());
     k.setReducedMotion(mq.matches);
     const startStop = stopIndexForPath(router.path.peek());
     k.setStop(startStop, true);
     kernel = k;
 
-    const engine = await createGpuEngine(scope, canvas, k, neural, sceneMode.peek());
+    const engine = await createGpuEngine(scope, canvas, k, neural);
     if (scope.disposed) return;
 
     engine.resize(window.innerWidth, window.innerHeight);
@@ -272,17 +265,10 @@ export function createStage(
   return {
     ready,
     activeStop,
-    sceneMode,
     painterly,
     neuralStrength,
     neuralPreset,
     telemetry,
-
-    setSceneMode(mode) {
-      sceneMode.set(mode);
-      gpu?.setSceneMode(mode);
-      refreshTelemetry();
-    },
 
     setPainterly(val) {
       const clamped = Math.min(Math.max(val, 0), 1.8);

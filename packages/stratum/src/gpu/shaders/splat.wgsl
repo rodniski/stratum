@@ -172,18 +172,25 @@ fn vs_splat(
   let lam2 = max(0.1, mid - disc);
 
   // Directional oil brushstroke shaping:
-  // Creates cohesive, legible broad brushstrokes along each surface's principal axis,
-  // tightening cleanly back into exact EWA photorealistic Gaussians as `clarity -> 1`.
+  // ONLY expands small/medium detail Gaussians so stretched occlusion Gaussians behind
+  // the olive tree branches NEVER balloon into muddy smears across the canopy!
   let seed = hash13(world_pos * 13.7);
-  let p_curve = painterly * painterly * 0.35 + painterly * 0.65;
-  let stroke_major = 1.0 + p_curve * (2.6 + seed * 1.4);
-  let stroke_minor = 1.0 + p_curve * (0.95 + seed * 0.45);
-
   let sigma_cutoff = 2.8;
-  // Minimum visible brushstroke size in pixels when painterly, zero minimum when photorealistic
-  let min_stroke_px = p_curve * mix(4.5, 9.5, seed);
-  let r1 = min(max(sqrt(lam1) * sigma_cutoff * stroke_major, min_stroke_px * 1.45), 220.0);
-  let r2 = min(max(sqrt(lam2) * sigma_cutoff * stroke_minor, min_stroke_px * 0.65), 160.0);
+  let base_r1 = sqrt(lam1) * sigma_cutoff;
+  let base_r2 = sqrt(lam2) * sigma_cutoff;
+
+  // Guard: already-large background/occlusion splats (> 16px) stay at 1.0x!
+  let detail_guard = 1.0 - smoothstep(7.0, 20.0, base_r1);
+  let p_eff = painterly * detail_guard;
+  let p_curve = p_eff * p_eff * 0.3 + p_eff * 0.7;
+
+  let stroke_major = 1.0 + p_curve * (1.85 + seed * 0.95);
+  let stroke_minor = 1.0 + p_curve * (0.65 + seed * 0.35);
+
+  // Subtle minimum dab size ONLY for tiny detail splats, strictly capped at 28px when painterly
+  let min_stroke_px = p_curve * mix(3.2, 6.2, seed);
+  let r1 = min(max(base_r1 * stroke_major, min_stroke_px * 1.35), max(base_r1, 28.0));
+  let r2 = min(max(base_r2 * stroke_minor, min_stroke_px * 0.65), max(base_r2, 18.0));
 
   let diag_vec = vec2<f32>(b, lam1 - a);
   var axis1 = vec2<f32>(1.0, 0.0);
@@ -192,8 +199,8 @@ fn vs_splat(
   }
   let axis2 = vec2<f32>(-axis1.y, axis1.x);
 
-  // Subtle organic brushstroke placement offset in painterly mode (vanishes when sharp)
-  let jitter_px = (vec2<f32>(seed - 0.5, fract(seed * 17.3) - 0.5)) * (p_curve * 5.0);
+  // Tight organic brushstroke offset (strictly scaled by detail_guard so tree edges never tear)
+  let jitter_px = (vec2<f32>(seed - 0.5, fract(seed * 17.3) - 0.5)) * (p_curve * 2.2);
   let corner = quad[vid];
   let px_offset = (axis1 * (corner.x * r1) + axis2 * (corner.y * r2)) + jitter_px;
   let ndc_offset = vec2<f32>(
@@ -209,7 +216,9 @@ fn vs_splat(
     f32((packed >> 16u) & 0xffu) / 255.0
   );
 
-  // Living video repaint: project SHARP OpenCV center (x, -y, -z) into video UV & apply frame delta
+  // Living video repaint (water steps, pool & sea):
+  // Uses a noise deadzone to eliminate H.264/JPEG block flicker on olive leaves AND
+  // clamps extreme dark/bright occlusion deltas so sky behind swaying branches never glitches!
   let cv_z = g.cov_b.w;
   let reduced = u.scene_params.w > 0.5;
   if (!reduced && sp.video_lens.z > 0.5 && cv_z > 0.05) {
@@ -223,27 +232,33 @@ fn vs_splat(
       let edge = smoothstep(vec2<f32>(0.0), vec2<f32>(0.05, 0.02), min(uv, 1.0 - uv));
       let now_rgb = textureSampleLevel(vid_now, vid_sampler, uv, 0.0).rgb;
       let first_rgb = textureSampleLevel(vid_first, vid_sampler, uv, 0.0).rgb;
-      let delta = now_rgb - first_rgb;
-      rgb = clamp(rgb + delta * (edge.x * edge.y), vec3<f32>(0.0), vec3<f32>(1.0));
+      let raw_delta = now_rgb - first_rgb;
+      let mag = length(raw_delta);
+      // Deadzone kills compression shimmer in static foliage; weight keeps water/sea crisp and prevents sky halos
+      let motion_mask = smoothstep(0.035, 0.11, mag);
+      // Protect bright sky/background behind the olive canopy (y > 0.15 in upper tree zone) from dark leaf ghosting
+      let water_and_sea = smoothstep(0.45, 0.58, uv.y);
+      let leaf_damp = mix(0.28, 1.0, water_and_sea);
+      let safe_delta = clamp(raw_delta, vec3<f32>(-0.28), vec3<f32>(0.28)) * motion_mask * leaf_damp;
+      rgb = clamp(rgb + safe_delta * (edge.x * edge.y), vec3<f32>(0.0), vec3<f32>(1.0));
     }
   }
 
   // Painterly pigment harmony (Sorolla/Sargent warm highlights, cohesive oil tones)
-  if (painterly > 0.02) {
+  if (p_eff > 0.02) {
     let luma = dot(rgb, vec3<f32>(0.299, 0.587, 0.114));
-    // Gentle tonal grouping (subtle painterly posterization so strokes read as oil planes, never noisy)
-    let quant = floor(rgb * 14.0 + 0.5) / 14.0;
-    let grouped = mix(rgb, quant, min(painterly * 0.42, 0.55));
-    let sat = mix(vec3<f32>(luma), grouped, 1.0 + painterly * 0.26);
-    let glaze = mix(vec3<f32>(0.93, 0.95, 0.99), vec3<f32>(1.07, 1.01, 0.91), smoothstep(0.22, 0.78, luma));
-    let dab_tone = 1.0 + (seed - 0.5) * 0.16 * min(painterly, 1.2);
-    rgb = clamp(mix(rgb, sat * glaze * dab_tone, min(painterly * 0.85, 0.92)), vec3<f32>(0.0), vec3<f32>(1.0));
+    let quant = floor(rgb * 16.0 + 0.5) / 16.0;
+    let grouped = mix(rgb, quant, min(p_eff * 0.38, 0.48));
+    let sat = mix(vec3<f32>(luma), grouped, 1.0 + p_eff * 0.24);
+    let glaze = mix(vec3<f32>(0.94, 0.96, 0.99), vec3<f32>(1.06, 1.01, 0.92), smoothstep(0.22, 0.78, luma));
+    let dab_tone = 1.0 + (seed - 0.5) * 0.12 * min(p_eff, 1.0);
+    rgb = clamp(mix(rgb, sat * glaze * dab_tone, min(p_eff * 0.80, 0.88)), vec3<f32>(0.0), vec3<f32>(1.0));
   }
 
   out.clip = vec4<f32>(ndc_center + ndc_offset, clip_center.z / clip_center.w, 1.0);
   out.conic_uv = corner * sigma_cutoff;
   out.color = vec4<f32>(rgb, g.pos_alpha.w);
-  out.painterly = painterly;
+  out.painterly = p_eff;
   out.brush_seed = seed;
   return out;
 }

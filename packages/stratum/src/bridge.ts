@@ -18,7 +18,6 @@ export const FRAME_FLOATS = 64;
 interface ZigKernelExports {
   memory: WebAssembly.Memory;
   stratum_init(width: number, height: number): void;
-  stratum_set_mode(mode: number): void;
   stratum_resize(width: number, height: number): void;
   stratum_set_pointer(ndcX: number, ndcY: number): void;
   stratum_set_scroll(progress: number): void;
@@ -91,10 +90,6 @@ export class ZigKernel {
 
   init(width: number, height: number): void {
     this.exports.stratum_init(width, height);
-  }
-
-  setMode(mode: "splat" | "procedural"): void {
-    this.exports.stratum_set_mode(mode === "procedural" ? 1 : 0);
   }
 
   resize(width: number, height: number): void {

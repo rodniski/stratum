@@ -8,43 +8,24 @@ pub const DIRTY_DOM: u32 = 1 << 1;
 pub const DIRTY_STOP: u32 = 1 << 2;
 pub const DIRTY_SPRINGS: u32 = 1 << 3;
 
-/// Scene modes:
-/// 0 = Native WebGPU 3D Gaussian Splat Hall (real depth inside SHARP metric space)
-/// 1 = 100% Procedural WebGPU Raymarched Hall (full 3D interior travel)
-pub const MODE_SPLAT: u32 = 0;
-pub const MODE_PROCEDURAL: u32 = 1;
-
 pub const Pose = struct {
     pos: m.Vec3,
     target: m.Vec3,
-    /// In splat mode: zoom factor relative to SHARP coverFov (1.0 = full hall).
-    /// In procedural mode: vertical FOV in degrees.
-    fov_or_zoom: f32,
+    /// Zoom factor relative to SHARP coverFov (1.0 = full hall).
+    zoom: f32,
 };
 
-/// Mode 0 (Splat Hall): true 3D physical steps inside the stone hall rather than flat 2D zoom.
-/// Keeps translation inside SHARP's clean depth envelope while creating strong foreground/background parallax.
+/// Real 3D physical steps inside the Castalia stone hall (SHARP metric space):
+/// Foreground tables, olive trees, stepped water pool, and distant sea shift with real parallax.
 const SPLAT_POSES = [4]Pose{
     // 0 · Arrival: standing at the threshold looking down the stepped water pool to the sea
-    .{ .pos = m.Vec3.init(0.0, 0.02, 0.05), .target = m.Vec3.init(0.0, -0.04, -10.0), .fov_or_zoom = 1.04 },
-    // 1 · Designs: physically stepping forward-left toward the wooden drafting table & models
-    .{ .pos = m.Vec3.init(-0.42, -0.11, -0.58), .target = m.Vec3.init(-2.45, -1.18, -10.0), .fov_or_zoom = 1.48 },
+    .{ .pos = m.Vec3.init(0.0, 0.02, 0.05), .target = m.Vec3.init(0.0, -0.04, -10.0), .zoom = 1.04 },
+    // 1 · Designs: stepping forward-left toward the wooden drafting table & models
+    .{ .pos = m.Vec3.init(-0.42, -0.11, -0.58), .target = m.Vec3.init(-2.45, -1.18, -10.0), .zoom = 1.48 },
     // 2 · Writing: stepping forward-right & lifting gaze to the double-height library balconies
-    .{ .pos = m.Vec3.init(0.38, 0.14, -0.55), .target = m.Vec3.init(2.35, 1.05, -10.0), .fov_or_zoom = 1.50 },
+    .{ .pos = m.Vec3.init(0.38, 0.14, -0.55), .target = m.Vec3.init(2.35, 1.05, -10.0), .zoom = 1.50 },
     // 3 · Meditations: stepping toward the leather armchair and open window to the Aegean sea
-    .{ .pos = m.Vec3.init(0.46, -0.14, -0.62), .target = m.Vec3.init(2.75, -1.10, -10.0), .fov_or_zoom = 1.62 },
-};
-
-/// Mode 1 (Procedural 3D Hall): full interior walkthrough with zero single-view bounds.
-const PROCEDURAL_POSES = [4]Pose{
-    // 0 · Arrival: centered above the stepped stone water basin looking through the columns to the sea
-    .{ .pos = m.Vec3.init(0.0, 2.2, 8.2), .target = m.Vec3.init(0.0, 1.1, -6.0), .fov_or_zoom = 52.0 },
-    // 1 · Designs: walking over to the left atelier & drafting table under sunlit skylights
-    .{ .pos = m.Vec3.init(-2.1, 1.9, 5.4), .target = m.Vec3.init(-4.8, 0.9, 1.0), .fov_or_zoom = 50.0 },
-    // 2 · Writing: crossing to the right library colonnade & mezzanine shelves
-    .{ .pos = m.Vec3.init(2.2, 2.5, 4.6), .target = m.Vec3.init(5.4, 2.4, -1.5), .fov_or_zoom = 50.0 },
-    // 3 · Meditations: low seat by the sunlit ocean window & waves
-    .{ .pos = m.Vec3.init(2.6, 1.65, 2.8), .target = m.Vec3.init(7.5, 0.8, -1.0), .fov_or_zoom = 54.0 },
+    .{ .pos = m.Vec3.init(0.46, -0.14, -0.62), .target = m.Vec3.init(2.75, -1.10, -10.0), .zoom = 1.62 },
 };
 
 /// 256-byte, 16-byte-aligned uniform block shared ZERO-COPY between Zig Wasm,
@@ -56,7 +37,7 @@ pub const FrameUniforms = extern struct {
     camera_target: [4]f32, // offset 144 (xyz, aspect)
     pointer: [4]f32, // offset 160 (ndc_x, ndc_y, smooth_x, smooth_y)
     pointer_world: [4]f32, // offset 176 (world_x, world_y, world_z, speed)
-    time_params: [4]f32, // offset 192 (time, dt, scroll_progress, scene_mode)
+    time_params: [4]f32, // offset 192 (time, dt, scroll_progress, reserved)
     scene_params: [4]f32, // offset 208 (active_stop, prev_stop, transition_t, reduced_motion)
     dom_sync: [8]f32, // offset 224
 };
@@ -86,7 +67,6 @@ const EngineState = struct {
     time: f32 = 0.0,
     tick_count: f32 = 0.0,
     reduced_motion: bool = false,
-    scene_mode: u32 = MODE_SPLAT,
 
     // Navigation & continuous journey (0.0 .. 3.0)
     journey_spring: sp.Spring = sp.Spring.init(0.0, 52.0, 14.8),
@@ -97,7 +77,7 @@ const EngineState = struct {
     // Camera rig springs
     cam_pos: sp.Spring3 = sp.Spring3.init(SPLAT_POSES[0].pos, 42.0, 13.2),
     cam_target: sp.Spring3 = sp.Spring3.init(SPLAT_POSES[0].target, 48.0, 14.2),
-    cam_lens: sp.Spring = sp.Spring.init(SPLAT_POSES[0].fov_or_zoom, 46.0, 13.8),
+    cam_zoom: sp.Spring = sp.Spring.init(SPLAT_POSES[0].zoom, 46.0, 13.8),
 
     // Pointer in NDC [-1, 1]
     raw_ptr_x: f32 = 0.0,
@@ -114,23 +94,18 @@ const EngineState = struct {
 
 var engine: EngineState = .{};
 
-fn activePoses() *const [4]Pose {
-    return if (engine.scene_mode == MODE_SPLAT) &SPLAT_POSES else &PROCEDURAL_POSES;
-}
-
 fn samplePose(journey: f32) Pose {
-    const poses = activePoses();
     const clamped = m.clamp(journey, 0.0, 3.0);
     const idx_f = @floor(clamped);
     const idx: usize = @intFromFloat(idx_f);
     const next_idx: usize = @min(idx + 1, 3);
     const local_t = m.dolly(clamped - idx_f);
-    const a = poses[idx];
-    const b = poses[next_idx];
+    const a = SPLAT_POSES[idx];
+    const b = SPLAT_POSES[next_idx];
     return .{
         .pos = m.Vec3.lerp(a.pos, b.pos, local_t),
         .target = m.Vec3.lerp(a.target, b.target, local_t),
-        .fov_or_zoom = a.fov_or_zoom + (b.fov_or_zoom - a.fov_or_zoom) * local_t,
+        .zoom = a.zoom + (b.zoom - a.zoom) * local_t,
     };
 }
 
@@ -140,44 +115,26 @@ fn recomputeMatrices(dt: f32) void {
     const base_target = engine.cam_target.value();
     const sway_scale: f32 = if (engine.reduced_motion) 0.0 else 1.0;
 
-    var eye: m.Vec3 = undefined;
-    var fov_deg: f32 = undefined;
-    var sway_x: f32 = 0.0;
-    var sway_y: f32 = 0.0;
+    // Tactile 3D head-tracking parallax inside the hall (foreground shifts cleanly against the sea)
+    const sway_x = engine.ptr_x.value * 0.22 * sway_scale;
+    const sway_y = engine.ptr_y.value * 0.12 * sway_scale;
+    const eye = m.Vec3.init(base_pos.x + sway_x, base_pos.y + sway_y, base_pos.z);
 
-    if (engine.scene_mode == MODE_SPLAT) {
-        // Tactile 3D head-tracking parallax inside the hall (foreground shifts strongly vs sea)
-        sway_x = engine.ptr_x.value * 0.24 * sway_scale;
-        sway_y = engine.ptr_y.value * 0.13 * sway_scale;
-        // Subtle breathing micro-drift so the hall feels alive even when cursor rests
-        const breath_x = @sin(engine.time * 0.35) * 0.03 * sway_scale;
-        const breath_y = @cos(engine.time * 0.27) * 0.018 * sway_scale;
-        eye = m.Vec3.init(base_pos.x + sway_x + breath_x, base_pos.y + sway_y + breath_y, base_pos.z);
-
-        // Portrait screens keep full coverage without over-zooming
-        const zoom_raw = @max(engine.cam_lens.value, 1.0);
-        const zoom = if (aspect < 1.0) 1.0 + (zoom_raw - 1.0) * 0.45 else zoom_raw;
-        fov_deg = m.clamp(coverFovDeg(aspect) / zoom, 14.0, 50.0);
-    } else {
-        sway_x = engine.ptr_x.value * 0.45 * sway_scale;
-        sway_y = engine.ptr_y.value * 0.24 * sway_scale;
-        eye = m.Vec3.init(base_pos.x + sway_x, base_pos.y + sway_y, base_pos.z);
-        const portrait_boost: f32 = if (aspect < 1.0) m.clamp(1.0 / @sqrt(@max(aspect, 0.35)), 1.0, 1.42) else 1.0;
-        fov_deg = m.clamp(engine.cam_lens.value * portrait_boost, 36.0, 74.0);
-    }
-
+    const zoom_raw = @max(engine.cam_zoom.value, 1.0);
+    const zoom = if (aspect < 1.0) 1.0 + (zoom_raw - 1.0) * 0.45 else zoom_raw;
+    const fov_deg = m.clamp(coverFovDeg(aspect) / zoom, 14.0, 50.0);
     const fov_rad = fov_deg * (std.math.pi / 180.0);
+
     const view = m.lookAt(eye, base_target, m.Vec3.init(0.0, 1.0, 0.0));
     const proj = m.perspectiveWebGPU(fov_rad, aspect, 0.05, 2000.0);
     const vp = m.mul(proj, view);
     const inv_vp = m.invert(vp);
 
-    // Project pointer ray to mid-hall focal depth for 3D particle & light interaction
+    // Project pointer ray to mid-hall focal depth for 3D particle & neural field interaction
     const near_pt = m.unproject(inv_vp, engine.ptr_x.value, engine.ptr_y.value, 0.0);
     const far_pt = m.unproject(inv_vp, engine.ptr_x.value, engine.ptr_y.value, 1.0);
     const dir = m.Vec3.normalize(m.Vec3.sub(far_pt, near_pt));
-    const focus_dist: f32 = if (engine.scene_mode == MODE_SPLAT) 4.2 else 6.5;
-    const world_pt = m.Vec3.add(eye, m.Vec3.scale(dir, focus_dist));
+    const world_pt = m.Vec3.add(eye, m.Vec3.scale(dir, 4.2));
 
     const world_delta = m.Vec3.sub(world_pt, engine.prev_world);
     const speed = if (dt > 1e-4) m.clamp(m.Vec3.len(world_delta) / dt, 0.0, 40.0) else 0.0;
@@ -189,7 +146,7 @@ fn recomputeMatrices(dt: f32) void {
     engine.uniforms.camera_target = .{ base_target.x, base_target.y, base_target.z, aspect };
     engine.uniforms.pointer = .{ engine.raw_ptr_x, engine.raw_ptr_y, engine.ptr_x.value, engine.ptr_y.value };
     engine.uniforms.pointer_world = .{ world_pt.x, world_pt.y, world_pt.z, speed };
-    engine.uniforms.time_params = .{ engine.time, dt, engine.journey_spring.value, @floatFromInt(engine.scene_mode) };
+    engine.uniforms.time_params = .{ engine.time, dt, engine.journey_spring.value, 0.0 };
     engine.uniforms.scene_params = .{
         @floatFromInt(engine.active_stop),
         @floatFromInt(engine.prev_stop),
@@ -204,7 +161,7 @@ fn recomputeMatrices(dt: f32) void {
         @floatFromInt(engine.active_stop),
         m.clamp(speed * 0.1, 0.0, 1.0),
         engine.tick_count,
-        @floatFromInt(engine.scene_mode),
+        0.0,
     };
 }
 
@@ -213,17 +170,6 @@ pub export fn stratum_init(width: f32, height: f32) void {
     engine.width = if (width > 1.0) width else 1280.0;
     engine.height = if (height > 1.0) height else 720.0;
     recomputeMatrices(0.016);
-}
-
-pub export fn stratum_set_mode(mode: u32) void {
-    const safe: u32 = if (mode == MODE_PROCEDURAL) MODE_PROCEDURAL else MODE_SPLAT;
-    if (safe == engine.scene_mode) return;
-    engine.scene_mode = safe;
-    const pose = samplePose(engine.journey_spring.value);
-    engine.cam_pos.snap(pose.pos);
-    engine.cam_target.snap(pose.target);
-    engine.cam_lens.snap(pose.fov_or_zoom);
-    recomputeMatrices(0.0);
 }
 
 pub export fn stratum_resize(width: f32, height: f32) void {
@@ -264,10 +210,10 @@ pub export fn stratum_set_stop(stop_index: u32, immediate: u32) void {
     engine.journey_spring.target = target_f;
     if (immediate != 0 or engine.reduced_motion) {
         engine.journey_spring.snap(target_f);
-        const pose = activePoses()[safe];
+        const pose = SPLAT_POSES[safe];
         engine.cam_pos.snap(pose.pos);
         engine.cam_target.snap(pose.target);
-        engine.cam_lens.snap(pose.fov_or_zoom);
+        engine.cam_zoom.snap(pose.zoom);
         engine.stop_transition = 1.0;
     }
 }
@@ -294,11 +240,11 @@ pub export fn stratum_step(dt_raw: f32) u32 {
     const desired = samplePose(engine.journey_spring.value);
     engine.cam_pos.setTarget(desired.pos);
     engine.cam_target.setTarget(desired.target);
-    engine.cam_lens.target = desired.fov_or_zoom;
+    engine.cam_zoom.target = desired.zoom;
 
     if (engine.cam_pos.step(dt)) dirty |= DIRTY_CAMERA;
     if (engine.cam_target.step(dt)) dirty |= DIRTY_CAMERA;
-    if (engine.cam_lens.step(dt)) dirty |= DIRTY_CAMERA;
+    if (engine.cam_zoom.step(dt)) dirty |= DIRTY_CAMERA;
 
     const px = engine.ptr_x.step(dt);
     const py = engine.ptr_y.step(dt);
@@ -347,7 +293,7 @@ pub export fn stratum_verify_invariants() u32 {
     return 1;
 }
 
-test "kernel supports splat and procedural modes with valid invariants" {
+test "kernel steps smoothly between hall wings with valid invariants" {
     stratum_init(1440, 900);
     try std.testing.expectEqual(@as(u32, 1), stratum_verify_invariants());
     stratum_set_stop(1, 0);
@@ -357,9 +303,4 @@ test "kernel supports splat and procedural modes with valid invariants" {
     }
     try std.testing.expectEqual(@as(u32, 1), stratum_verify_invariants());
     try std.testing.expectApproxEqAbs(SPLAT_POSES[1].pos.x, engine.cam_pos.value().x, 0.1);
-
-    stratum_set_mode(MODE_PROCEDURAL);
-    _ = stratum_step(1.0 / 60.0);
-    try std.testing.expectEqual(@as(u32, 1), stratum_verify_invariants());
-    try std.testing.expectApproxEqAbs(PROCEDURAL_POSES[1].pos.x, engine.cam_pos.value().x, 0.15);
 }
