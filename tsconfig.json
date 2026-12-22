@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["@webgpu/types", "vite/client", "bun"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "isolatedModules": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@stratum/core": ["./packages/stratum/src/index.ts"],
+      "@stratum/core/*": ["./packages/stratum/src/*"],
+      "@stratum/gpu": ["./packages/stratum/src/gpu/engine.ts"]
+    }
+  },
+  "include": [
+    "packages/stratum/src/**/*.ts",
+    "apps/rdnsk/src/**/*.ts",
+    "apps/rdnsk/src/**/*.d.ts",
+    "scripts/**/*.ts"
+  ]
+}

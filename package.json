@@ -1,0 +1,23 @@
+{
+  "name": "stratum",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:kernel": "bun scripts/build-kernel.ts",
+    "test:kernel": "bun scripts/test-kernel.ts",
+    "dev": "bun run build:kernel && bun --cwd apps/rdnsk dev",
+    "build": "bun run build:kernel && bun --cwd apps/rdnsk build",
+    "preview": "bun --cwd apps/rdnsk preview",
+    "test": "bun run test:kernel && bun test packages/stratum",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.0",
+    "@webgpu/types": "^0.1.68",
+    "typescript": "^5.8.3",
+    "vite": "^7.0.0"
+  }
+}

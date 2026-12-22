@@ -1,0 +1,554 @@
+---
+import { createRouter, type NeuralPreset } from "@stratum/core";
+import { createStage, STOPS, stopIndexForPath } from "./stage";
+
+const router = createRouter(scope);
+router.interceptLinks();
+
+const canvas = document.createElement("canvas");
+canvas.className = "stratum-canvas";
+canvas.setAttribute("aria-hidden", "true");
+const stage = createStage(scope, canvas, router);
+
+state labOpen = false
+
+derived currentPath = router.path()
+derived currentStopIndex = stage.activeStop()
+derived currentStop = STOPS[currentStopIndex()] ?? STOPS[0]
+derived isLanding = currentPath() === "/"
+derived metrics = stage.telemetry()
+
+// Rattle-inspired reactive contracts verified at runtime
+ensure currentStopIndex() >= 0 && currentStopIndex() < STOPS.length
+ensure stage.neuralStrength() >= 0 && stage.neuralStrength() <= 2.5
+
+// Keyboard shortcut: N toggles the Stratum Engine & Neural Lab drawer
+scope.listen(window, "keydown", (e) => {
+  if (e.key.toLowerCase() === "n" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    labOpen.set((v) => !v);
+  }
+});
+
+const toggleLab = () => labOpen.set((v) => !v);
+const selectPreset = (preset: NeuralPreset) => () => stage.setPreset(preset);
+const onGainInput = (e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value);
+  stage.setNeuralStrength(val);
+};
+const onUploadWeights = (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (file) {
+    stage.importWeightsFile(file).catch((err) => console.error(err));
+  }
+};
+const goStop = (path: string) => (e: Event) => {
+  e.preventDefault();
+  router.navigate(path);
+};
+---
+
+view {
+  div.shell {
+    { canvas }
+    div.scrim-top(aria-hidden="true")
+    div.scrim-bottom(aria-hidden="true")
+
+    header.topbar {
+      a.brand(href="/", @click=goStop("/")) {
+        span.mark "RDNSK"
+        span.role "Guilherme Rodniski · Software Engineer"
+      }
+
+      nav.nav(aria-label="Primary") {
+        a.nav-link(href="/works", data-active={currentStopIndex() === 1}, @click=goStop("/works")) "I · Designs"
+        a.nav-link(href="/writing", data-active={currentStopIndex() === 2}, @click=goStop("/writing")) "II · Writing"
+        a.nav-link(href="/meditations", data-active={currentStopIndex() === 3}, @click=goStop("/meditations")) "III · Meditations"
+        button.lab-toggle(type="button", data-open={labOpen()}, @click=toggleLab) {
+          span.dot
+          span "Engine & Neural"
+        }
+      }
+    }
+
+    main.stage-content {
+      section.headline(data-landing={isLanding()}) {
+        p.eyebrow { currentStop().formation }
+        h1.display-title {
+          span.numeral { currentStop().index > 0 ? currentStop().numeral + " · " : "" }
+          span { currentStop().name }
+        }
+        p.lead { currentStop().subtitle }
+
+        div.stop-rail(aria-label="Scene formations") {
+          button.rail-dot(type="button", data-active={currentStopIndex() === 0}, @click=goStop("/")) "0 · Source"
+          button.rail-dot(type="button", data-active={currentStopIndex() === 1}, @click=goStop("/works")) "I · Atelier"
+          button.rail-dot(type="button", data-active={currentStopIndex() === 2}, @click=goStop("/writing")) "II · Archive"
+          button.rail-dot(type="button", data-active={currentStopIndex() === 3}, @click=goStop("/meditations")) "III · Sea"
+        }
+      }
+
+      section.sheet(data-visible={!isLanding()}) {
+        {
+          currentStop().notes.map((item) => {
+            const card = document.createElement("article");
+            card.className = "piece-card";
+            card.innerHTML = `<span class="piece-meta"></span><h2 class="piece-title"></h2><p class="piece-body"></p>`;
+            const m = card.querySelector(".piece-meta");
+            const t = card.querySelector(".piece-title");
+            const b = card.querySelector(".piece-body");
+            if (m) m.textContent = item.meta;
+            if (t) t.textContent = item.title;
+            if (b) b.textContent = item.body;
+            return card;
+          })
+        }
+      }
+    }
+
+    aside.neural-drawer(data-open={labOpen()}, aria-label="Stratum Engine & Neural Field") {
+      div.drawer-head {
+        span.drawer-kicker "STRATUM · ZIG WASM + WEBGPU + MLP"
+        button.drawer-close(type="button", @click=toggleLab) "Close [N]"
+      }
+
+      div.telemetry-grid {
+        div.metric {
+          span.m-label "Backend"
+          strong.m-val { metrics().backend }
+        }
+        div.metric {
+          span.m-label "Frame Rate"
+          strong.m-val { metrics().fps + " fps" }
+        }
+        div.metric {
+          span.m-label "Zig Kernel"
+          strong.m-val { metrics().wasmKb + " KB · " + metrics().zigMicros + " µs" }
+        }
+        div.metric {
+          span.m-label "Compute Grid"
+          strong.m-val { metrics().particles.toLocaleString() + " pts" }
+        }
+        div.metric {
+          span.m-label "Contracts"
+          strong.m-val { metrics().invariantsOk ? "VERIFIED" : "BREACH" }
+        }
+        div.metric {
+          span.m-label "DOM / Scopes"
+          strong.m-val { metrics().domMutations + " ops · " + metrics().resources + " owned" }
+        }
+      }
+
+      div.neural-block {
+        div.neural-title {
+          span "GPU Neural Field (8 → 16 → 16 → 4 MLP)"
+          span.neural-loss { "Loss: " + metrics().neuralLoss }
+        }
+        p.neural-source { metrics().neuralSource }
+
+        div.preset-row {
+          button.chip(type="button", data-active={stage.neuralPreset() === "spring"}, @click=selectPreset("spring")) "Spring"
+          button.chip(type="button", data-active={stage.neuralPreset() === "cathedral"}, @click=selectPreset("cathedral")) "Cathedral"
+          button.chip(type="button", data-active={stage.neuralPreset() === "tidal"}, @click=selectPreset("tidal")) "Tidal"
+          button.chip(type="button", data-active={stage.neuralPreset() === "attractor"}, @click=selectPreset("attractor")) "Attractor"
+        }
+
+        label.slider-row {
+          span { "Neural Influence: " + stage.neuralStrength().toFixed(2) + "x" }
+          input(type="range", min="0", max="2.2", step="0.05", value={stage.neuralStrength()}, @input=onGainInput)
+        }
+
+        div.action-row {
+          button.action-btn(type="button", @click=() => stage.trainLive(60)) "Train 60 SGD Steps Live"
+          label.action-btn.upload-btn {
+            span "Load .safetensors / .json"
+            input.hidden-file(type="file", accept=".safetensors,.json", @change=onUploadWeights)
+          }
+          button.action-btn.ghost(type="button", @click=() => stage.exportWeightsFile()) "Export .safetensors"
+        }
+      }
+    }
+
+    footer.foot {
+      span.foot-note "Built with Stratum (.rdnk · Zig Wasm · WebGPU Compute · Zero React)"
+      span.foot-hint "Scroll or pick a wing · Press N for Neural & Engine Lab"
+    }
+  }
+}
+
+style {
+  .shell {
+    position: relative;
+    min-height: 100vh;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.4rem 2.2rem;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .mark {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    letter-spacing: 0.22em;
+    color: var(--marble);
+  }
+
+  .role {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--marble-dim);
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .nav-link {
+    font-family: var(--font-display);
+    font-size: 0.86rem;
+    letter-spacing: 0.08em;
+    color: var(--marble-dim);
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid transparent;
+    transition: color 220ms ease, border-color 220ms ease;
+  }
+
+  .nav-link:hover,
+  .nav-link[data-active] {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+
+  .lab-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--gold-line);
+    border-radius: 999px;
+    background: rgba(18, 14, 11, 0.62);
+    backdrop-filter: blur(10px);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--marble);
+    cursor: pointer;
+    transition: border-color 200ms ease, background 200ms ease;
+  }
+
+  .lab-toggle:hover,
+  .lab-toggle[data-open] {
+    border-color: var(--gold);
+    background: rgba(214, 174, 94, 0.14);
+  }
+
+  .dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold);
+  }
+
+  .stage-content {
+    position: relative;
+    z-index: 3;
+    margin-top: auto;
+    padding: 7rem 2.2rem 4.2rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 29rem);
+    align-items: end;
+    gap: 2.5rem;
+  }
+
+  .headline {
+    max-width: 38rem;
+  }
+
+  .eyebrow {
+    margin: 0 0 0.6rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .display-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2.6rem, 6vw, 4.8rem);
+    line-height: 1.02;
+    letter-spacing: 0.04em;
+    color: var(--marble);
+  }
+
+  .numeral {
+    color: var(--gold);
+  }
+
+  .lead {
+    margin: 0.9rem 0 1.6rem;
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    line-height: 1.55;
+    color: var(--marble-dim);
+  }
+
+  .stop-rail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .rail-dot {
+    padding: 0.36rem 0.78rem;
+    border: 1px solid rgba(239, 229, 211, 0.16);
+    border-radius: 999px;
+    background: rgba(18, 14, 11, 0.48);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--marble-dim);
+    cursor: pointer;
+    transition: all 200ms ease;
+  }
+
+  .rail-dot:hover,
+  .rail-dot[data-active] {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(214, 174, 94, 0.1);
+  }
+
+  .sheet {
+    view-transition-name: sheet;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: opacity 380ms ease, transform 480ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+
+  .sheet[data-visible] {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .neural-drawer {
+    position: fixed;
+    right: 2rem;
+    top: 5.2rem;
+    width: min(26rem, calc(100vw - 2rem));
+    z-index: 20;
+    padding: 1.25rem;
+    border: 1px solid var(--gold-line);
+    border-radius: 0.75rem;
+    background: rgba(18, 14, 11, 0.88);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 220ms ease, transform 260ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+
+  .neural-drawer[data-open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--gold-line);
+  }
+
+  .drawer-kicker {
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+  }
+
+  .drawer-close {
+    border: 0;
+    background: transparent;
+    font-size: 0.72rem;
+    color: var(--marble-dim);
+    cursor: pointer;
+  }
+
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 0.9rem 0;
+  }
+
+  .metric {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid rgba(239, 229, 211, 0.1);
+    border-radius: 0.45rem;
+    background: rgba(29, 22, 17, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .m-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--marble-faint);
+  }
+
+  .m-val {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--marble);
+  }
+
+  .neural-block {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--gold-line);
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .neural-title {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--gold);
+    letter-spacing: 0.04em;
+  }
+
+  .neural-loss {
+    color: var(--marble-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .neural-source {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--marble-dim);
+  }
+
+  .preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .chip {
+    padding: 0.3rem 0.65rem;
+    border: 1px solid rgba(239, 229, 211, 0.16);
+    border-radius: 999px;
+    background: transparent;
+    font-size: 0.72rem;
+    color: var(--marble-dim);
+    cursor: pointer;
+  }
+
+  .chip[data-active],
+  .chip:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(214, 174, 94, 0.12);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    color: var(--marble-dim);
+  }
+
+  .slider-row input {
+    accent-color: var(--gold);
+    width: 100%;
+  }
+
+  .action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .action-btn {
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--gold);
+    border-radius: 0.4rem;
+    background: rgba(214, 174, 94, 0.14);
+    font-size: 0.72rem;
+    color: var(--marble);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .action-btn.ghost {
+    border-color: rgba(239, 229, 211, 0.2);
+    background: transparent;
+    color: var(--marble-dim);
+  }
+
+  .hidden-file {
+    display: none;
+  }
+
+  .foot {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.9rem 2.2rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--marble-faint);
+    pointer-events: none;
+  }
+
+  @media (max-width: 900px) {
+    .topbar {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 1rem 1.25rem;
+    }
+    .stage-content {
+      grid-template-columns: 1fr;
+      padding: 8rem 1.25rem 3.5rem;
+    }
+    .foot {
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.75rem 1.25rem;
+    }
+  }
+}
