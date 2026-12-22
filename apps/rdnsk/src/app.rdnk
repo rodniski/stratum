@@ -82,13 +82,6 @@ view {
           span { currentStop().name }
         }
         p.lead { currentStop().subtitle }
-
-        div.stop-rail(aria-label="Scene formations") {
-          button.rail-dot(type="button", data-active={currentStopIndex() === 0}, @click=goStop("/")) "0 · Source"
-          button.rail-dot(type="button", data-active={currentStopIndex() === 1}, @click=goStop("/works")) "I · Atelier"
-          button.rail-dot(type="button", data-active={currentStopIndex() === 2}, @click=goStop("/writing")) "II · Archive"
-          button.rail-dot(type="button", data-active={currentStopIndex() === 3}, @click=goStop("/meditations")) "III · Sea"
-        }
       }
 
       section.sheet(data-visible={!isLanding()}) {
@@ -228,34 +221,7 @@ style {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1.1rem;
-  }
-
-  .mode-switch {
-    display: inline-flex;
-    padding: 0.18rem;
-    border: 1px solid var(--gold-line);
-    border-radius: 999px;
-    background: rgba(18, 14, 11, 0.65);
-    backdrop-filter: blur(10px);
-  }
-
-  .mode-btn {
-    padding: 0.3rem 0.7rem;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--marble-dim);
-    cursor: pointer;
-    transition: background 180ms ease, color 180ms ease;
-  }
-
-  .mode-btn[data-active] {
-    background: rgba(214, 174, 94, 0.22);
-    color: var(--gold);
+    gap: 1.4rem;
   }
 
   .nav-link {
@@ -343,36 +309,11 @@ style {
   }
 
   .lead {
-    margin: 0.9rem 0 1.6rem;
+    margin: 0.9rem 0 0;
     font-family: var(--font-serif);
     font-size: 1.15rem;
     line-height: 1.55;
     color: var(--marble-dim);
-  }
-
-  .stop-rail {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-  }
-
-  .rail-dot {
-    padding: 0.36rem 0.78rem;
-    border: 1px solid rgba(239, 229, 211, 0.16);
-    border-radius: 999px;
-    background: rgba(18, 14, 11, 0.48);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    color: var(--marble-dim);
-    cursor: pointer;
-    transition: all 200ms ease;
-  }
-
-  .rail-dot:hover,
-  .rail-dot[data-active] {
-    border-color: var(--gold);
-    color: var(--gold);
-    background: rgba(214, 174, 94, 0.1);
   }
 
   .sheet {

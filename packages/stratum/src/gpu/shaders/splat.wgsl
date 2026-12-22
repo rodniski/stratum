@@ -110,27 +110,24 @@ fn vs_splat(
 
   // ───────────────────────────────────────────────────────────────────────────
   // ART + REALISM CLARITY FIELD:
-  //   - Arrival (`0 · Source`, wide view): unmistakable, legible impressionist oil painting
-  //     (broad directional brushstrokes aligned to 3D surface orientation + warm pigment glaze)
-  //   - Hovering with cursor: a soft gaze-focus reveals crisp photographic detail where you look
-  //   - Stepping closer into a wing (`I`, `II`, `III` or scroll): the whole scene smoothly
-  //     tightens its brushstrokes and crystallizes into razor-sharp photorealism!
+  //   - Keeps the rich, readable oil-painting brushwork consistently across the hero
+  //     AND all scrolled sections (I · Designs, II · Writing, III · Meditations)
+  //   - Only softly reveals extra photographic crispness right under your gaze/cursor
+  //     and gently on close foreground objects, so the painting stays alive everywhere!
   // ───────────────────────────────────────────────────────────────────────────
   let max_art = clamp(sp.video_lens.w, 0.0, 2.0);
   let aspect = max(u.camera_target.w, 0.35);
 
-  // 1. Approach factor: 0.0 at wide arrival (`scroll_progress == 0`), rises smoothly to 1.0 as you enter any wing
-  let journey_approach = smoothstep(0.08, 0.92, u.time_params.z);
-  let pos_approach = clamp((-u.camera_pos.z) * 1.8, 0.0, 1.0);
-  let proximity_clarity = max(journey_approach, pos_approach);
+  // Subtle depth crispness only on close objects when stepped in, keeping painterly atmosphere intact
+  let approach_detail = clamp((-u.camera_pos.z) * 0.28, 0.0, 0.22);
 
-  // 2. Cursor gaze focus lens: tight, silky spotlight that sharpens detail right where you look
+  // Cursor gaze focus lens: softly sharpens brushwork where you rest your eye/mouse
   let ptr_moved = clamp(length(u.pointer.zw) * 6.0 + u.pointer_world.w * 0.4, 0.0, 1.0);
   let ptr_delta = vec2<f32>((ndc_center.x - u.pointer.z) * min(aspect, 1.5), ndc_center.y - u.pointer.w);
   let gaze_dist = length(ptr_delta);
-  let gaze_clarity = (1.0 - smoothstep(0.08, 0.44, gaze_dist)) * (0.94 * ptr_moved);
+  let gaze_clarity = (1.0 - smoothstep(0.08, 0.40, gaze_dist)) * (0.78 * ptr_moved);
 
-  let clarity = clamp(max(proximity_clarity, gaze_clarity), 0.0, 1.0);
+  let clarity = clamp(max(approach_detail, gaze_clarity), 0.0, 1.0);
   let painterly = clamp((1.0 - clarity) * max_art, 0.0, 1.8);
 
   // Reconstruct symmetric 3D world covariance matrix
