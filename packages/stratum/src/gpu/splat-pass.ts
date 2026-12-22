@@ -33,7 +33,7 @@ export async function createSplatPass(
   },
 ): Promise<SplatPass> {
   const ctrl = scope.abortController();
-  const scene: DecodedSplatScene = await loadSogSplat(urls.sog, ctrl.signal);
+  const scene: DecodedSplatScene = await loadSogSplat(urls.sog, device, ctrl.signal);
   if (scope.disposed) {
     throw new Error("[stratum:splat] Scope disposed during SOG load");
   }

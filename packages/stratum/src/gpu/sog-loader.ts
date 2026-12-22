@@ -91,11 +91,21 @@ async function unzipEntries(buffer: ArrayBuffer): Promise<Map<string, Uint8Array
   return entries;
 }
 
-/** Decode a lossless WebP byte slice to raw RGBA8 pixels using browser hardware decode. */
-async function decodeWebpRgba(webpBytes: Uint8Array): Promise<{
+/**
+ * Decode a lossless WebP byte slice to BIT-EXACT unpremultiplied RGBA8 pixels
+ * using WebGPU `copyExternalImageToTexture({ premultipliedAlpha: false })`.
+ *
+ * CRITICAL: HTML 2D Canvas (`getImageData`) ALWAYS premultiplies RGB by Alpha,
+ * which corrupts codebook indices in `sh0.webp` and quaternion bytes in `quats.webp`
+ * whenever `A < 255`! Reading back through WebGPU keeps every single byte exact.
+ */
+async function decodeWebpRgbaExact(
+  device: GPUDevice,
+  webpBytes: Uint8Array,
+): Promise<{
   width: number;
   height: number;
-  data: Uint8ClampedArray;
+  data: Uint8Array;
 }> {
   const blob = new Blob([webpBytes as Uint8Array<ArrayBuffer>], { type: "image/webp" });
   const bitmap = await createImageBitmap(blob, {
@@ -105,22 +115,53 @@ async function decodeWebpRgba(webpBytes: Uint8Array): Promise<{
   const width = bitmap.width;
   const height = bitmap.height;
 
-  const canvas =
-    typeof OffscreenCanvas !== "undefined"
-      ? new OffscreenCanvas(width, height)
-      : Object.assign(document.createElement("canvas"), { width, height });
-  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as
-    | OffscreenCanvasRenderingContext2D
-    | CanvasRenderingContext2D
-    | null;
-  if (!ctx) {
-    bitmap.close();
-    throw new Error("[stratum:sog] Failed to acquire 2D context for WebP decode");
-  }
-  ctx.drawImage(bitmap, 0, 0);
+  const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
+  const tex = device.createTexture({
+    size: [width, height, 1],
+    format: "rgba8unorm",
+    usage:
+      GPUTextureUsage.COPY_DST |
+      GPUTextureUsage.COPY_SRC |
+      GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+
+  device.queue.copyExternalImageToTexture(
+    { source: bitmap },
+    { texture: tex, premultipliedAlpha: false },
+    [width, height],
+  );
   bitmap.close();
-  const img = ctx.getImageData(0, 0, width, height);
-  return { width, height, data: img.data };
+
+  const readback = device.createBuffer({
+    size: bytesPerRow * height,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+
+  const encoder = device.createCommandEncoder();
+  encoder.copyTextureToBuffer(
+    { texture: tex },
+    { buffer: readback, bytesPerRow, rowsPerImage: height },
+    [width, height, 1],
+  );
+  device.queue.submit([encoder.finish()]);
+
+  await readback.mapAsync(GPUMapMode.READ);
+  const mapped = new Uint8Array(readback.getMappedRange());
+  const data = new Uint8Array(width * height * 4);
+
+  if (bytesPerRow === width * 4) {
+    data.set(mapped);
+  } else {
+    const rowBytes = width * 4;
+    for (let y = 0; y < height; y++) {
+      data.set(mapped.subarray(y * bytesPerRow, y * bytesPerRow + rowBytes), y * rowBytes);
+    }
+  }
+
+  readback.unmap();
+  readback.destroy();
+  tex.destroy();
+  return { width, height, data };
 }
 
 function invLog(v: number): number {
@@ -210,6 +251,7 @@ export class SplatDepthSorter {
 
 export async function loadSogSplat(
   url: string,
+  device: GPUDevice,
   signal?: AbortSignal,
 ): Promise<DecodedSplatScene> {
   const t0 = performance.now();
@@ -230,13 +272,13 @@ export async function loadSogSplat(
     return f;
   };
 
-  // Decode all 5 WebP textures concurrently on browser worker/GPU threads
+  // Decode all 5 WebP textures bit-exactly via WebGPU (zero 2D canvas alpha premultiplication!)
   const [meansL, meansU, quatsImg, scalesImg, sh0Img] = await Promise.all([
-    decodeWebpRgba(getFile(meta.means.files[0])),
-    decodeWebpRgba(getFile(meta.means.files[1])),
-    decodeWebpRgba(getFile(meta.quats.files[0])),
-    decodeWebpRgba(getFile(meta.scales.files[0])),
-    decodeWebpRgba(getFile(meta.sh0.files[0])),
+    decodeWebpRgbaExact(device, getFile(meta.means.files[0])),
+    decodeWebpRgbaExact(device, getFile(meta.means.files[1])),
+    decodeWebpRgbaExact(device, getFile(meta.quats.files[0])),
+    decodeWebpRgbaExact(device, getFile(meta.scales.files[0])),
+    decodeWebpRgbaExact(device, getFile(meta.sh0.files[0])),
   ]);
 
   const rawCount = meta.count;
