@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" role="img" aria-labelledby="t d">
+  <title id="t">Scope cleanup order</title>
+  <desc id="d">Three resources enter a scope one by one. When dispose is called, they leave in reverse order.</desc>
+  <!-- Laço de 9s: entram de baixo pra cima, dispose(), saem de cima pra baixo. Sem animação, a pilha aparece cheia. -->
+  <style>
+    text { font: 15px ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace; }
+    .row { animation: 9s cubic-bezier(.23, 1, .32, 1) infinite both; }
+    .abort { animation-name: abort } .raf { animation-name: raf } .listen { animation-name: listen }
+    .press { animation: press 9s ease infinite both; transform-box: fill-box; transform-origin: center; }
+    .live { animation: live 9s step-end infinite } .dead { opacity: 0; animation: dead 9s step-end infinite }
+    @keyframes abort  { 0%, 5%  { transform: translateY(-26px); opacity: 0 } 9%, 73% { transform: none; opacity: 1 } 77%, 100% { transform: translateX(44px); opacity: 0 } }
+    @keyframes raf    { 0%, 13% { transform: translateY(-26px); opacity: 0 } 17%, 68% { transform: none; opacity: 1 } 72%, 100% { transform: translateX(44px); opacity: 0 } }
+    @keyframes listen { 0%, 21% { transform: translateY(-26px); opacity: 0 } 25%, 63% { transform: none; opacity: 1 } 67%, 100% { transform: translateX(44px); opacity: 0 } }
+    @keyframes press  { 0%, 57% { transform: none } 59% { transform: scale(.95) } 62%, 100% { transform: none } }
+    @keyframes live   { 0% { opacity: 1 } 60% { opacity: 0 } 100% { opacity: 0 } }
+    @keyframes dead   { 0% { opacity: 0 } 60% { opacity: 1 } 100% { opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) { .row, .press, .live, .dead { animation: none } }
+  </style>
+  <rect width="880" height="300" rx="10" fill="#15191c"/>
+
+  <g transform="translate(40 48)">
+    <text fill="#e5738a" y="0">const<tspan fill="#e8edef"> demo = </tspan>new<tspan fill="#e8edef"> Scope(</tspan><tspan fill="#a9c0c9">"demo"</tspan><tspan fill="#e8edef">);</tspan></text>
+    <text fill="#e8edef" y="44">demo.abortController();</text>
+    <text fill="#e8edef" y="72">demo.raf(tick);</text>
+    <text fill="#e8edef" y="100">demo.listen(window, <tspan fill="#a9c0c9">"pointermove"</tspan>, fn);</text>
+    <g class="press">
+      <rect y="136" width="178" height="44" rx="4" fill="#e5738a"/>
+      <text x="22" y="163" fill="#15191c" font-weight="600">demo.dispose();</text>
+    </g>
+    <text y="216" fill="#a5b0b6" class="live">live</text>
+    <text y="216" fill="#f2c4cb" class="dead">disposed, last in first out</text>
+  </g>
+
+  <g transform="translate(480 46)">
+    <g class="row listen"><rect width="360" height="49" fill="#f2c4cb"/><text x="18" y="30" fill="#33141c">listen(window, "pointermove")</text></g>
+    <g transform="translate(0 53)"><g class="row raf"><rect width="360" height="49" fill="#e5738a"/><text x="18" y="30" fill="#200b11">raf(tick)</text></g></g>
+    <g transform="translate(0 106)"><g class="row abort"><rect width="360" height="49" fill="#7d3346"/><text x="18" y="30" fill="#fff">abortController()</text></g></g>
+    <g transform="translate(0 159)"><rect width="360" height="49" fill="#20272b"/><text x="18" y="30" fill="#a5b0b6">Scope("demo")</text></g>
+  </g>
+</svg>

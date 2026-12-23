@@ -1,0 +1,37 @@
+---
+import { ZigKernel, signal } from "@stratum/core";
+import { createDescent, CAMERA_SPRING } from "./core/descent";
+import Hero from "./hero.smx";
+import ViewLayer from "./layers/view.smx";
+import SignalsLayer from "./layers/signals.smx";
+import ScopeLayer from "./layers/scope.smx";
+import KernelLayer from "./layers/kernel.smx";
+import GpuLayer from "./layers/gpu.smx";
+import Start from "./start.smx";
+
+const kernel = signal<ZigKernel | null>(null);
+const descent = createDescent(scope, kernel);
+
+ZigKernel.load(import.meta.env.BASE_URL + "stratum-kernel.wasm")
+  .then((zig) => {
+    zig.init(innerWidth, innerHeight);
+    zig.configSpring(CAMERA_SPRING, 90, 19);
+    kernel.set(zig);
+  })
+  .catch((err) => console.warn("[site] Zig kernel unavailable, the core follows the scroll directly.", err));
+---
+
+view {
+  div.page {
+    { descent.canvas }
+    Hero(descent=descent)
+    main(id="descent", class="descent") {
+      ViewLayer()
+      SignalsLayer()
+      ScopeLayer()
+      KernelLayer(kernel=kernel)
+      GpuLayer()
+    }
+    Start()
+  }
+}

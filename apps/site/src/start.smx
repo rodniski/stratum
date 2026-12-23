@@ -1,0 +1,56 @@
+---
+import { createMark } from "./mark";
+
+const COMMANDS = "git clone https://github.com/rodniski/stratum\ncd stratum\nbun install\nbun run site";
+state copied = false
+let timer = 0;
+scope.onCleanup(() => clearTimeout(timer));
+
+const pre = document.createElement("pre");
+pre.tabIndex = 0;
+pre.textContent = COMMANDS;
+
+const copy = async () => {
+  try {
+    await navigator.clipboard.writeText(COMMANDS);
+    copied.set(true);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => copied.set(false), 1400);
+  } catch {
+    getSelection()?.selectAllChildren(pre);
+  }
+};
+---
+
+view {
+  section.start(id="start") {
+    div.start-grid {
+      div {
+        h2 "Run it"
+        p.lede "You need Bun and Zig. This page is the example: it is written in .smx, in apps/site."
+        p.start-status "Stratum is at 0.1. It is not on npm yet, and the syntax can still change."
+      }
+      div.start-side {
+        div.commands {
+          { pre }
+          button.btn(type="button", @click=copy) {{ copied() ? "Copied" : "Copy" }}
+        }
+        div {
+          h3 "Color in Zed"
+          p.lede "The repository has a Zed extension with a Tree-sitter grammar for .smx, a theme in these colors and a file icon."
+          a.start-link(href="https://github.com/rodniski/stratum/tree/main/packages/zed-stratum") "Open the extension"
+        }
+      }
+    }
+    footer.foot {
+      span.lockup {
+        { createMark() }
+        span.word "Stratum"
+      }
+      p {
+        "Built by "
+        a(href="https://github.com/rodniski") "Guilherme Rodniski"
+      }
+    }
+  }
+}

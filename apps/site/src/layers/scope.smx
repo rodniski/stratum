@@ -1,0 +1,23 @@
+---
+import { createScopeLab } from "./scope-lab";
+
+const lab = createScopeLab(scope);
+---
+
+view {
+  section.layer(id="scope") {
+    div.layer-copy {
+      p.layer-name "scope"
+      h2 "The last one in is the first one out"
+      p.lede "Listeners, frames and controllers belong to a Scope. Dispose it and they are cleaned in reverse order. A disposed scope refuses new ones."
+      { lab.stack }
+      div.btns {
+        button.btn(type="button", @click=() => lab.own("listen")) "listen"
+        button.btn(type="button", @click=() => lab.own("raf")) "raf"
+        button.btn(type="button", @click=() => lab.own("abort")) "abortController"
+        button.btn.btn-main(type="button", @click=lab.toggle) {{ lab.dead() ? "new Scope()" : "dispose()" }}
+      }
+      p.lab-note(role="status", data-error={lab.failed()}) { lab.status() }
+    }
+  }
+}

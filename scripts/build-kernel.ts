@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 const KERNEL_ENTRY = join(ROOT, "kernel", "src", "main.zig");
 const OUT_DIR = join(ROOT, "apps", "rdnsk", "public");
 const OUT_WASM = join(OUT_DIR, "stratum-kernel.wasm");
+// O site do framework roda o mesmo kernel.
+const SITE_DIR = join(ROOT, "apps", "site", "public");
 
 export function findZig(): string {
   const fromPath = Bun.which("zig");
@@ -55,6 +57,9 @@ if (import.meta.main) {
   if (proc.exitCode !== 0) {
     process.exit(proc.exitCode);
   }
+
+  mkdirSync(SITE_DIR, { recursive: true });
+  copyFileSync(OUT_WASM, join(SITE_DIR, "stratum-kernel.wasm"));
 
   const sizeBytes = statSync(OUT_WASM).size;
   const elapsed = (performance.now() - t0).toFixed(0);

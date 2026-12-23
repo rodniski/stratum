@@ -11,7 +11,9 @@
     "dev": "bun run build:kernel && bun --cwd apps/rdnsk dev",
     "build": "bun run build:kernel && bun --cwd apps/rdnsk build",
     "preview": "bun --cwd apps/rdnsk preview",
-    "test": "bun run test:kernel && bun test packages/stratum apps/rdnsk/src",
+    "site": "bun run build:kernel && bun --cwd apps/site dev",
+    "site:build": "bun run build:kernel && bun --cwd apps/site build",
+    "test": "bun run test:kernel && bun test ./packages/stratum/src ./apps/rdnsk/src",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

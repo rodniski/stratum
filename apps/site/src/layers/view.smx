@@ -1,0 +1,27 @@
+---
+import { createPlayground } from "./playground";
+
+const lab = createPlayground(scope);
+---
+
+view {
+  section.layer.layer-wide(id="view") {
+    div.layer-copy {
+      p.layer-name "view"
+      h2 "Markup that compiles to DOM calls"
+      p.lede "There is no virtual DOM to diff. The compiler turns each element into one call. This editor runs the real compiler, so change something."
+      div.editor {
+        { lab.highlight }
+        { lab.input }
+      }
+      div.lab-out {
+        div.lab-live(aria-label="Result") { lab.stage }
+        p.lab-note(role="status", data-error={lab.failed()}) { lab.message() }
+      }
+      details.lab-code {
+        summary "Compiled output"
+        pre(tabindex="0") { lab.output() }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+---
+import { createFieldLab } from "./field-lab";
+
+const lab = createFieldLab(scope);
+derived where = lab.engine() === "gpu" ? "12,000 grains, simulated in a WebGPU compute shader." : lab.engine() === "cpu" ? "No WebGPU in this browser, so 900 grains run in JavaScript." : lab.engine() === "none" ? "This browser cannot draw the field." : "Starting WebGPU."
+derived note = lab.loss() === "" ? where() : "Average loss " + lab.loss() + ". " + where()
+---
+
+view {
+  section.layer(id="gpu") {
+    div.layer-copy {
+      p.layer-name "gpu"
+      h2 "Each grain asks a neural network"
+      p.lede "The network has 484 parameters and runs once per grain, per frame. Train it here and watch the flow bend into a swirl."
+      { lab.canvas }
+      div.btns {
+        button.btn(type="button", aria-pressed={lab.preset() === "tidal" ? "true" : "false"}, @click=() => lab.load("tidal")) "Tidal"
+        button.btn(type="button", aria-pressed={lab.preset() === "attractor" ? "true" : "false"}, @click=() => lab.load("attractor")) "Attractor"
+        button.btn.btn-main(type="button", @click=lab.train) "Train a swirl"
+        button.btn(type="button", @click=lab.toggle) {{ lab.playing() ? "Pause" : "Play" }}
+      }
+      p.lab-note { note() }
+    }
+  }
+}

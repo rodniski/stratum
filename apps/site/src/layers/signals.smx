@@ -1,0 +1,36 @@
+---
+import { getDomMutationCount } from "@stratum/core";
+
+state metres = 12
+state writes = 0
+
+derived rock = metres() < 40 ? "sediment" : metres() < 90 ? "basalt" : "older than you want to know"
+
+const drill = (by: number) => () => {
+  const before = getDomMutationCount();
+  metres.set((m) => Math.max(0, m + by));
+  writes.set(getDomMutationCount() - before);
+};
+---
+
+view {
+  section.layer(id="signals") {
+    div.layer-copy {
+      p.layer-name "signals"
+      h2 "Only what changed gets touched"
+      p.lede "A binding subscribes to the signals it reads. When one changes, Stratum updates that text and nothing around it."
+      div.gauge {
+        p.gauge-value {
+          span { metres() }
+          small "m"
+        }
+        p.gauge-rock { rock() }
+      }
+      div.btns {
+        button.btn.btn-main(type="button", @click=drill(10)) "Drill 10 m"
+        button.btn(type="button", @click=drill(-10)) "Pull up"
+      }
+      p.lab-note(role="status") { writes() === 0 ? "Press a button to count the DOM writes." : writes() === 1 ? "That took 1 DOM write." : "That took " + writes() + " DOM writes." }
+    }
+  }
+}
