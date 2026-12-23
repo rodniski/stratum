@@ -48,7 +48,7 @@
 
 .work-iris {
   margin: 0;
-  width: min(100%, 100cqw, calc((100cqh - 3.5rem) * 1.76));
+  width: min(100cqw, calc((100cqh - 3.5rem) * 1.76));
 }
 
 .work-iris-stage {
@@ -305,7 +305,7 @@
 
 .work-folio {
   margin: 0;
-  width: min(100%, 100cqw, calc((100cqh - 3rem) / 1.37));
+  width: min(100cqw, calc((100cqh - 3rem) / 1.37));
 }
 
 .work-folio-bezel {
@@ -574,7 +574,7 @@
 
 .work-frames {
   margin: 0;
-  max-width: 100%;
+  max-width: 100cqw;
 }
 
 .work-frames-screen {
@@ -638,7 +638,7 @@
 
 .work-anvil {
   aspect-ratio: 544 / 656;
-  width: min(100%, 100cqw, calc(100cqh * 0.829));
+  width: min(100cqw, calc(100cqh * 0.829));
   overflow: hidden;
   background: #0a2f69;
   box-shadow: 0 40px 70px -20px #000;

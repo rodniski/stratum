@@ -180,7 +180,7 @@ export function Frames(
     {
       class: "work-frames",
       style: {
-        width: `min(100%, 100cqw, calc((100cqh - 3rem) * ${ratio}))`,
+        width: `min(100cqw, calc((100cqh - 3rem) * ${ratio}))`,
       },
     },
     screen,

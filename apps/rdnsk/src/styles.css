@@ -632,6 +632,11 @@ input {
   margin: 3rem 0;
 }
 
+.writing-demo-wrap .paint-reveal-host,
+.writing-demo-wrap .paint-reveal-surface {
+  width: 100%;
+}
+
 .writing-prose {
   margin-top: 2.5rem;
 }
