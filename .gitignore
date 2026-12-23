@@ -11,4 +11,5 @@ apps/site/docs/
 apps/site/public/docs-index.json
 apps/site/public/llms*.txt
 apps/rdnsk-*/src/assets/*.wasm
+apps/rdnsk/public/depth-warp.wasm
 apps/rdnsk/public/works/*/private/

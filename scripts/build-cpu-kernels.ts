@@ -2,11 +2,10 @@ import { mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { findZig } from "./build-kernel";
 
-/** Builds the CPU (SIMD) modules for the rdnsk-zig-cpu and rdnsk-depth-cpu copies. The camera kernel stays in build-kernel.ts. */
+/** Compiles the SIMD module of rdnsk-zig-cpu. The camera kernel and the depth warp are built by build-kernel.ts. */
 const ROOT = resolve(import.meta.dir, "..");
 const TARGETS = [
   ["splat_cpu.zig", "apps/rdnsk-zig-cpu/src/assets/splat-cpu.wasm"],
-  ["depth_warp.zig", "apps/rdnsk-depth-cpu/src/assets/depth-warp.wasm"],
 ] as const;
 
 const zig = findZig();

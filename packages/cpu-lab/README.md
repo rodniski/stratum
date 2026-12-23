@@ -1,6 +1,9 @@
 # CPU lab
 
-Three copies of `apps/rdnsk` that draw the stone hall on a PC without a GPU. They share the interface, the camera kernel
+Three copies of `apps/rdnsk` that draw the stone hall on a PC without a GPU. The depth warp won, and it is now what Stratum
+itself shows when there is no GPU: `packages/stratum/src/cpu/depth-warp.ts`. Open `apps/rdnsk` with `?cpu` to see it on any PC.
+
+ They share the interface, the camera kernel
 and this package, and differ only in the renderer. The original app is untouched and keeps running on port `4000`.
 
 | App | Port | How it draws |
@@ -23,7 +26,7 @@ Chrome does not offer a software WebGPU adapter by default: `forceFallbackAdapte
 runs its LOD on the GPU and says so in the drawer. To run it on the CPU, start Chrome with
 `--use-webgpu-adapter=swiftshader --enable-unsafe-webgpu`.
 
-## Measured on 2026-12-22
+## Measured on 2026-12-22, before the soft edges
 
 Chromium 153 headless at 1440×900 on a Ryzen 7 5700G, with the camera always moving. Other apps were using the PC, so read
 the numbers as a floor. The CPU runs use `--disable-gpu`, and "4 threads" and "2 threads" pin the browser to 2 cores and
@@ -39,6 +42,15 @@ the numbers as a floor. The CPU runs use `--disable-gpu`, and "4 threads" and "2
 | SSIM in the four poses | does not follow the camera | 0.20 to 0.30 | 0.62 to 0.64 | 0.63 to 0.85 |
 
 The untouched app forced onto the software adapter used 13 cores and presented no frame in 5 seconds.
+
+## The depth warp after the soft edges
+
+The table above is from the first version, whose outlines were torn. The current one splits the painting offline in two
+layers, `spring-front.jpg` with the real transparency of every brushstroke (`spring-matte.bin`) and `spring-behind.jpg`, and
+composites them. It costs more per frame. When the camera stops, the picture is redrawn once up to two sizes larger.
+
+Measured with the PC locked and Windows holding the processor at 2.4 of its 3.8 GHz, camera always moving, 452×283: 13 to
+16 ms per frame, 42 to 47 images per second with 16 or 4 threads and 36 with 2. Not measured again at full clock.
 
 ## What is worth knowing
 

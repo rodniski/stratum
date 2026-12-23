@@ -1,4 +1,5 @@
-import type { Scope, ZigKernel } from "@stratum/core";
+import type { ZigKernel } from "../bridge";
+import type { Scope } from "../scope";
 
 /** Says whether the camera changed since the last check. The kernel springs sleep, so a stopped camera is truly stopped. */
 export function watchCamera(kernel: ZigKernel): { moved(): boolean; force(): void } {
@@ -31,6 +32,8 @@ export async function watchWater(
   width: number,
   height: number,
   onFrame: (rgba: Uint32Array) => void,
+  /** Reading a video frame back costs a few ms, so a busy renderer can pass on some. */
+  wanted: () => boolean = () => true,
 ): Promise<{ first: Uint32Array; play(): void }> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -55,7 +58,7 @@ export async function watchWater(
   video.src = VIDEO_URL;
   const step = () => {
     if (scope.disposed) return;
-    if (!document.hidden && video.readyState >= 2) onFrame(read(video));
+    if (!document.hidden && video.readyState >= 2 && wanted()) onFrame(read(video));
     video.requestVideoFrameCallback(step);
   };
   scope.onCleanup(() => {

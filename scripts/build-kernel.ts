@@ -66,4 +66,26 @@ if (import.meta.main) {
   console.log(
     `[stratum:zig] Built ${OUT_WASM} (${(sizeBytes / 1024).toFixed(2)} KB) in ${elapsed} ms`,
   );
+
+  // The CPU fallback of the hall (packages/stratum/src/cpu/depth-warp.ts), with SIMD.
+  const warp = join(OUT_DIR, "depth-warp.wasm");
+  const built = Bun.spawnSync(
+    [
+      zig,
+      "build-exe",
+      join(ROOT, "kernel", "src", "depth_warp.zig"),
+      "-target",
+      "wasm32-freestanding",
+      "-mcpu=baseline+simd128",
+      "-O",
+      "ReleaseFast",
+      "-fstrip",
+      "-fno-entry",
+      "-rdynamic",
+      `-femit-bin=${warp}`,
+    ],
+    { cwd: join(ROOT, "kernel"), stdout: "inherit", stderr: "inherit" },
+  );
+  if (built.exitCode !== 0) process.exit(built.exitCode);
+  console.log(`[stratum:zig] Built ${warp} (${(statSync(warp).size / 1024).toFixed(2)} KB, simd128)`);
 }

@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { encodeDepth, type Layer } from "../../../scripts/cpu-lab/layers";
 import { buildLod, encodeLod } from "../../../scripts/cpu-lab/lod";
 import type { OfflineScene } from "../../../scripts/cpu-lab/sog-offline";
-import { createGovernor } from "./governor";
-import { readDepth, readLod } from "./readers";
-import { fitWithin } from "./types";
+import { createGovernor } from "@stratum/core/cpu/governor";
+import { readDepth, readLod } from "@stratum/core/cpu/readers";
+import { fitWithin } from "@stratum/core/cpu/fit";
 
 const inflate = (bytes: Uint8Array) => {
   const raw = Bun.inflateSync(bytes as Uint8Array<ArrayBuffer>);

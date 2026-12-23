@@ -32,6 +32,13 @@ interface Projected {
 }
 
 const CUT = 2.8;
+
+/**
+ * Whether `far` belongs to another surface than `near`: 12% farther, and close enough for the two to slide apart. Past some
+ * 30 m nothing moves on screen, so the sea and the sky are one surface however noisy their depth is.
+ */
+export const isBehind = (far: number, near: number) => far > near * 1.12 && 1 / near - 1 / far > 0.004;
+
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -186,7 +193,7 @@ export function growNear(depth: Float32Array, width: number, height: number, rad
         if (at - d >= 0) near = Math.min(near, from[i - d * step]!);
         if (at + d < size) near = Math.min(near, from[i + d * step]!);
       }
-      if (near * 1.12 < from[i]!) out[i] = near;
+      if (isBehind(from[i]!, near)) out[i] = near;
     }
     return out;
   };
@@ -251,6 +258,127 @@ export function inpaint(layer: Layer, valid: Uint8Array): void {
     for (let k = 0; k < 3; k++) layer.rgb[i * 3 + k] = Math.round(base.v[i * 4 + k]!);
     layer.depth[i] = Math.exp(base.v[i * 4 + 3]!);
   }
+}
+
+/**
+ * Splits the painted hall in two images, pixel by pixel: `front` takes only the splats of the near surface, and `back` only
+ * what lies past it. `near` is the depth of the near surface, already grown past the outline by `growNear`.
+ *
+ * At rest, front over back gives the painting back. When the camera moves, the outline keeps the real edge of the
+ * brushstroke, with its own transparency and none of the background color baked in.
+ */
+export function splitLayers(
+  scene: OfflineScene,
+  width: number,
+  height: number,
+  art: number,
+  near: Float32Array,
+): { front: Layer & { cover: Float32Array }; back: Layer & { cover: Float32Array } } {
+  const n = width * height;
+  const order = Uint32Array.from({ length: scene.count }, (_, i) => i).sort(
+    (a, b) => scene.pos[b * 3 + 2]! - scene.pos[a * 3 + 2]!,
+  );
+  const make = () => ({ open: new Float32Array(n).fill(1), sum: new Float32Array(n * 3), depth: new Float32Array(n) });
+  const sides = [make(), make()] as const;
+  for (const i of order) {
+    const s = project(scene, i, width, height, art);
+    if (!s) continue;
+    const ex = Math.hypot(s.ax * s.r1, s.ay * s.r2);
+    const ey = Math.hypot(s.ay * s.r1, s.ax * s.r2);
+    const x0 = Math.max(0, Math.ceil(s.x - ex - 0.5));
+    const x1 = Math.min(width - 1, Math.floor(s.x + ex - 0.5));
+    const y0 = Math.max(0, Math.ceil(s.y - ey - 0.5));
+    const y1 = Math.min(height - 1, Math.floor(s.y + ey - 0.5));
+    if (x0 > x1 || y0 > y1) continue;
+    const c = scene.color.subarray(i * 4, i * 4 + 3);
+    const rgb = pigment(c[0]!, c[1]!, c[2]!, s.art, s.seed);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const at = y * width + x;
+        const side = sides[isBehind(s.z, near[at]!) ? 1 : 0];
+        const left = side.open[at]!;
+        if (left < 0.004) continue;
+        const add = left * strokeAlpha(s, x, y);
+        if (add <= 0) continue;
+        for (let k = 0; k < 3; k++) side.sum[at * 3 + k]! += rgb[k]! * add;
+        side.open[at] = left - add;
+        if (side.depth[at] === 0 && left - add <= 0.5) side.depth[at] = s.z;
+      }
+    }
+  }
+  const [front, back] = sides.map(({ open, sum, depth }) => {
+    const rgb = new Uint8Array(n * 3);
+    for (let p = 0; p < n; p++) {
+      const cover = Math.max(1 - open[p]!, 1e-3);
+      for (let k = 0; k < 3; k++) rgb[p * 3 + k] = Math.round(Math.min(1, sum[p * 3 + k]! / cover) * 255);
+    }
+    return { width, height, rgb, depth, cover: open.map((v) => 1 - v) };
+  });
+  return { front: front!, back: back! };
+}
+
+/** The brush shape of fs_splat, times the splat's own opacity. */
+function strokeAlpha(s: Projected, x: number, y: number): number {
+  const dx = x + 0.5 - s.x;
+  const dy = y + 0.5 - s.y;
+  const u = ((dx * s.ax + dy * s.ay) / s.r1) * CUT;
+  const v = ((-dx * s.ay + dy * s.ax) / s.r2) * CUT;
+  const d2 = u * u + v * v;
+  if (d2 > CUT * CUT) return 0;
+  const bristle = Math.sin(v * 5.2 + s.seed * 6.283) * 0.28;
+  const dab = smooth(5.8, 2.2, d2 + bristle * 2.5) * (0.82 + 0.18 * Math.cos(u * 2.6));
+  const gauss = Math.exp(-0.5 * d2);
+  return s.alpha * (gauss + (dab - gauss) * Math.min(0.9, s.art * 0.85));
+}
+
+/**
+ * Marks the near side of every depth step, up to `radius` pixels in. Only the object in front has a see-through edge; the
+ * surface it covers is solid right up to it.
+ */
+export function nearSide(depth: Float32Array, width: number, height: number, radius: number): Uint8Array {
+  // The farthest depth around each pixel, and the pixel is on the near side if that is another surface.
+  const farthest = (from: Float32Array, step: number, along: (i: number) => number, size: number) => {
+    const out = from.slice();
+    for (let i = 0; i < from.length; i++) {
+      const at = along(i);
+      for (let d = 1; d <= radius; d++) {
+        if (at - d >= 0) out[i] = Math.max(out[i]!, from[i - d * step]!);
+        if (at + d < size) out[i] = Math.max(out[i]!, from[i + d * step]!);
+      }
+    }
+    return out;
+  };
+  const far = farthest(
+    farthest(depth, 1, (i) => i % width, width),
+    width,
+    (i) => Math.floor(i / width),
+    height,
+  );
+  return Uint8Array.from(far, (v, i) => (isBehind(v, depth[i]!) ? 1 : 0));
+}
+
+/** What each point of the 960×540 map is: 0 empty, 1 solid, 2 see-through edge. Looks only at texels of its own surface. */
+export function sortPoints(matte: Uint8Array, near: Float32Array, width: number, height: number): Uint8Array {
+  const out = new Uint8Array(960 * 540);
+  for (let y = 0; y < 540; y++) {
+    for (let x = 0; x < 960; x++) {
+      const tx = Math.floor(((x + 0.5) * width) / 960);
+      const ty = Math.floor(((y + 0.5) * height) / 540);
+      const z = near[ty * width + tx]!;
+      let low = 255;
+      let high = 0;
+      for (let v = Math.max(0, ty - 2); v <= Math.min(height - 1, ty + 2); v++) {
+        for (let u = Math.max(0, tx - 2); u <= Math.min(width - 1, tx + 2); u++) {
+          const o = near[v * width + u]!;
+          if (isBehind(o, z) || isBehind(z, o)) continue;
+          low = Math.min(low, matte[v * width + u]!);
+          high = Math.max(high, matte[v * width + u]!);
+        }
+      }
+      out[y * 960 + x] = low >= 240 ? 1 : high <= 8 ? 0 : 2;
+    }
+  }
+  return out;
 }
 
 /**
