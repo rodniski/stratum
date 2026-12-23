@@ -87,7 +87,7 @@ bun run site        # this site, on http://localhost:4100/stratum/
 | `bun run typecheck` | Checks types |
 | `bun run site:build` | Builds this site into `apps/site/dist` |
 
-WebGPU is needed for the splats in RDNSK. Without a GPU, the hall is drawn on the CPU by a Zig depth warp (try `?cpu`). The site falls back to JavaScript without it.
+WebGPU is needed for the splats in RDNSK. The site falls back to JavaScript without it.
 
 ## Zed
 

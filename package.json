@@ -13,14 +13,8 @@
     "preview": "bun --cwd apps/rdnsk preview",
     "site": "bun run build:kernel && bun --cwd apps/site dev",
     "site:build": "bun run build:kernel && bun --cwd apps/site build",
-    "test": "bun run test:kernel && bun test ./packages/stratum/src ./apps/rdnsk/src ./apps/site/src ./packages/cpu-lab/src",
-    "typecheck": "tsc --noEmit",
-    "build:cpu-assets": "bun scripts/cpu-lab/build-assets.ts",
-    "build:cpu-kernels": "bun scripts/build-cpu-kernels.ts",
-    "dev:warp": "bun run build:kernel && bun --cwd apps/rdnsk-warp dev",
-    "dev:zig-cpu": "bun run build:kernel && bun run build:cpu-kernels && bun --cwd apps/rdnsk-zig-cpu dev",
-    "dev:depth-cpu": "bun run build:kernel && bun run build:cpu-kernels && bun --cwd apps/rdnsk-depth-cpu dev",
-    "build:cpu": "bun run build:kernel && bun run build:cpu-kernels && bun --cwd apps/rdnsk-warp build && bun --cwd apps/rdnsk-zig-cpu build && bun --cwd apps/rdnsk-depth-cpu build"
+    "test": "bun run test:kernel && bun test ./packages/stratum/src ./apps/rdnsk/src ./apps/site/src",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/bun": "^1.3.0",

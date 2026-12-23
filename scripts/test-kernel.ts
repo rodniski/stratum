@@ -8,9 +8,6 @@ const files = [
   join(ROOT, "kernel", "src", "math.zig"),
   join(ROOT, "kernel", "src", "spring.zig"),
   join(ROOT, "kernel", "src", "main.zig"),
-  join(ROOT, "kernel", "src", "cpu_camera.zig"),
-  join(ROOT, "kernel", "src", "splat_cpu.zig"),
-  join(ROOT, "kernel", "src", "depth_warp.zig"),
 ];
 
 for (const file of files) {

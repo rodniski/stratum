@@ -79,9 +79,9 @@ export function createHall(
   const refreshTelemetry = () => {
     if (!kernel || !gpu) return;
     const t = gpu.telemetry;
-    const splatStatus = t.sceneStatus ?? (t.splatReady
+    const splatStatus = t.splatReady
       ? `${(t.splatCount / 1_000_000).toFixed(2)}M · ${t.splatDecodeMs}ms${t.livingVideo ? " · LIVE" : ""}`
-      : "decoding .sog...");
+      : "decoding .sog...";
     telemetry.set({
       backend: t.backend,
       adapter: t.adapterName,
@@ -161,10 +161,7 @@ export function createHall(
     k.setStop(stopIndexForPath(router.path.peek()), true);
     kernel = k;
 
-    const engine = await createGpuEngine(scope, canvas, k, neural, {
-      // `?cpu` shows what a visitor without a GPU gets.
-      forceCpu: new URLSearchParams(window.location.search).has("cpu"),
-    });
+    const engine = await createGpuEngine(scope, canvas, k, neural);
     if (scope.disposed) return;
 
     engine.resize(window.innerWidth, window.innerHeight);

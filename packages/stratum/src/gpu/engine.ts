@@ -8,14 +8,12 @@ import { createSplatPass, type SplatPass } from "./splat-pass";
 export const PARTICLE_COUNT = 3_072;
 
 export interface GpuEngineTelemetry {
-  backend: "webgpu" | "cpu-depth-warp" | "canvas2d-fallback";
+  backend: "webgpu" | "canvas2d-fallback";
   adapterName: string;
   splatReady: boolean;
   splatCount: number;
   splatDecodeMs: number;
   livingVideo: boolean;
-  /** What is on screen, in words, when it is not the splat scene. */
-  sceneStatus?: string;
   particleCount: number;
   fps: number;
   frameMs: number;
@@ -38,25 +36,21 @@ export interface GpuEngine {
  * via WebGPU, projects directional oil-painting brushstrokes that crystallize into
  * sharp photorealism on approach/gaze, repaints living water GPU-to-GPU, and floats
  * sunlit dust motes driven by a real 3-layer MLP in WGSL Compute Shaders.
- *
- * Without a real GPU the same hall runs on the CPU (../cpu/depth-warp.ts). A software WebGPU adapter counts as no GPU: it
- * would take every core and still not reach one frame per second. If the CPU version cannot load, the poster stays.
  */
 export async function createGpuEngine(
   scope: Scope,
   canvas: HTMLCanvasElement,
   kernel: ZigKernel,
   neural: NeuralField,
-  options: { forceCpu?: boolean } = {},
 ): Promise<GpuEngine> {
   let neuralStrength = 0.75;
 
-  if (!options.forceCpu && typeof navigator !== "undefined" && "gpu" in navigator && navigator.gpu) {
+  if (typeof navigator !== "undefined" && "gpu" in navigator && navigator.gpu) {
     try {
       const adapter = await navigator.gpu.requestAdapter({
         powerPreference: "high-performance",
       });
-      if (adapter && !isSoftware(adapter)) {
+      if (adapter) {
         const device = await adapter.requestDevice();
         const context = canvas.getContext("webgpu");
         if (context) {
@@ -76,14 +70,8 @@ export async function createGpuEngine(
         }
       }
     } catch (err) {
-      console.warn("[stratum:gpu] WebGPU init failed, drawing on the CPU:", err);
+      console.warn("[stratum:gpu] WebGPU init failed, using Canvas2D fallback:", err);
     }
-  }
-
-  try {
-    return await createCpuBackend(scope, canvas, kernel);
-  } catch (err) {
-    if (!scope.disposed) console.warn("[stratum:cpu] Depth warp failed, keeping the poster:", err);
   }
 
   return createCanvas2DFallback(
@@ -96,49 +84,6 @@ export async function createGpuEngine(
       neuralStrength = s;
     },
   );
-}
-
-function isSoftware(adapter: GPUAdapter): boolean {
-  const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo & { isFallbackAdapter?: boolean } }).info;
-  return Boolean(info?.isFallbackAdapter);
-}
-
-/** The hall on the CPU. Loaded on demand, so a visitor with a GPU never downloads it. */
-async function createCpuBackend(scope: Scope, canvas: HTMLCanvasElement, kernel: ZigKernel): Promise<GpuEngine> {
-  const { createDepthWarp } = await import("../cpu/depth-warp");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const hall = await createDepthWarp({ scope, canvas, kernel, reducedMotion });
-  const telemetry: GpuEngineTelemetry = {
-    backend: "cpu-depth-warp",
-    adapterName: "Zig Wasm SIMD on the CPU",
-    splatReady: false,
-    splatCount: 0,
-    splatDecodeMs: Math.round(hall.stats.loadMs),
-    livingVideo: false,
-    sceneStatus: "depth warp",
-    particleCount: 0,
-    fps: 60,
-    frameMs: 16.6,
-    neuralParams: 484,
-  };
-  let last = performance.now();
-  return {
-    telemetry,
-    setPainterly: hall.setPainterly,
-    // The neural dust needs a compute shader.
-    setNeuralStrength() {},
-    uploadNeuralWeights() {},
-    resize: hall.resize,
-    renderFrame() {
-      hall.frame();
-      const now = performance.now();
-      telemetry.frameMs = telemetry.frameMs * 0.9 + (now - last) * 0.1;
-      telemetry.fps = Math.round(1000 / Math.max(telemetry.frameMs, 1));
-      last = now;
-      telemetry.livingVideo = hall.stats.water;
-      telemetry.sceneStatus = `CPU depth warp · ${hall.stats.width}×${hall.stats.height} · ${hall.stats.frameMs.toFixed(1)}ms${hall.stats.water ? " · LIVE" : ""}`;
-    },
-  };
 }
 
 function createWebGpuBackend(
