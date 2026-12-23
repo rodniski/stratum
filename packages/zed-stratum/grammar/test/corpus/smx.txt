@@ -1,0 +1,160 @@
+==================
+Diretivas separam o TypeScript em volta
+==================
+
+---
+import { signal } from "@stratum/core";
+state n: number = 0
+derived twice = n() * 2
+ensure n() >= 0
+const statement = "state x = 1";
+state.reset();
+---
+
+---
+
+(source_file
+  (frontmatter
+    (script)
+    (state name: (identifier) type: (type) value: (expression))
+    (derived name: (identifier) value: (expression))
+    (ensure value: (expression))
+    (script)))
+
+==================
+Chave com chamada é expressão, chave com tag é filho
+==================
+
+view {
+  p { count() }
+  p { label }
+  div { span "oi" }
+  div { span { count() } }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name) (block (element name: (tag_name) (string))))
+    (element name: (tag_name)
+      (block (element name: (tag_name) (expression_container (expression)))))))
+
+==================
+Chave dupla é um bloco com uma expressão
+==================
+
+view { span {{ count() }} }
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (block (expression_container (expression))))))
+
+==================
+Texto na frente: concatenação em uma linha, filhos em várias
+==================
+
+view {
+  p { "Loss: " + loss() }
+  p {
+    "um"
+    b.x "dois"
+  }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name)
+      (block (string) (element name: (tag_name) (class_name) (string))))))
+
+==================
+Tag fora da lista do compilador cai como expressão
+==================
+
+view { div { video(src="a") } }
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (expression_container (expression)))))
+
+==================
+Depois de atributos, chave na linha de baixo é irmã
+==================
+
+view {
+  img.poster(src="/a.jpg", alt="x")
+  { canvas }
+  div.shell
+  { canvas }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (class_name)
+      (attributes
+        (attribute name: (attribute_name) value: (string))
+        (attribute name: (attribute_name) value: (string))))
+    (expression_container (expression))
+    (element name: (tag_name) (class_name) (expression_container (expression)))))
+
+==================
+Atributos: evento, expressão, valor solto e booleano
+==================
+
+view {
+  button.a#b(type="button", disabled, @click=() => go(1, 2), on:focus=f, data-on={x({ y: 1 })}) "ok"
+  Topbar(path=currentPath)
+  .solo { Topbar }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name) (class_name) (id_name)
+      (attributes
+        (attribute name: (attribute_name) value: (string))
+        (attribute name: (attribute_name))
+        (attribute name: (event_name) value: (expression))
+        (attribute name: (event_name) value: (expression))
+        (attribute name: (attribute_name) value: (expression_container (expression))))
+      (string))
+    (element name: (component_name)
+      (attributes (attribute name: (attribute_name) value: (expression))))
+    (element (class_name) (block (element name: (component_name))))))
+
+==================
+Chave e barra dentro de string não contam
+==================
+
+view {
+  a(href="https://x.dev") "abre { e // segue \" ok"
+  p { f("}") }
+  // comentário
+}
+
+style {
+  .a::after { content: "}"; }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name)
+      (attributes (attribute name: (attribute_name) value: (string)))
+      (string (escape_sequence)))
+    (element name: (tag_name) (expression_container (expression)))
+    (comment))
+  (style (stylesheet)))

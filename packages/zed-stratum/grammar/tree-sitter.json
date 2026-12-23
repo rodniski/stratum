@@ -1,0 +1,18 @@
+{
+  "grammars": [
+    {
+      "name": "smx",
+      "camelcase": "Smx",
+      "scope": "source.smx",
+      "path": ".",
+      "file-types": ["smx"],
+      "highlights": ["../languages/smx/highlights.scm"],
+      "injections": ["../languages/smx/injections.scm"]
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "UNLICENSED",
+    "description": "Gramática do .smx, o formato de componente do Stratum"
+  }
+}
