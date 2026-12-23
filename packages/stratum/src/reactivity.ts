@@ -8,7 +8,13 @@ import type { Scope } from "./scope";
 
 type Subscriber = () => void;
 
-let activeObserver: Subscriber | null = null;
+/** What is running now, and every signal it has read, so that disposing it also unsubscribes it. */
+interface Observer {
+  run: Subscriber;
+  sources: Set<Set<Subscriber>>;
+}
+
+let activeObserver: Observer | null = null;
 let batchDepth = 0;
 const pendingQueue = new Set<Subscriber>();
 
@@ -31,7 +37,10 @@ export function signal<T>(initial: T): Signal<T> {
   const subs = new Set<Subscriber>();
 
   const read = (() => {
-    if (activeObserver) subs.add(activeObserver);
+    if (activeObserver) {
+      subs.add(activeObserver.run);
+      activeObserver.sources.add(subs);
+    }
     return value;
   }) as Signal<T>;
 
@@ -71,22 +80,43 @@ export function batch(fn: () => void): void {
   }
 }
 
+/** Run `fn` without subscribing the current effect to what it reads. */
+export function untrack<T>(fn: () => T): T {
+  const prev = activeObserver;
+  activeObserver = null;
+  try {
+    return fn();
+  } finally {
+    activeObserver = prev;
+  }
+}
+
 export function effect(scope: Scope, fn: () => void): void {
   let disposed = false;
-  const run = () => {
-    if (disposed || scope.disposed) return;
-    const prev = activeObserver;
-    activeObserver = run;
-    try {
-      fn();
-    } finally {
-      activeObserver = prev;
-    }
+  const unsubscribe = () => {
+    for (const subs of observer.sources) subs.delete(observer.run);
+    observer.sources.clear();
+  };
+  const observer: Observer = {
+    sources: new Set(),
+    run: () => {
+      if (disposed || scope.disposed) return;
+      // Subscriptions are rebuilt on every run: a branch not taken this time stops waking the effect.
+      unsubscribe();
+      const prev = activeObserver;
+      activeObserver = observer;
+      try {
+        fn();
+      } finally {
+        activeObserver = prev;
+      }
+    },
   };
   scope.onCleanup(() => {
     disposed = true;
+    unsubscribe();
   });
-  run();
+  observer.run();
 }
 
 export function computed<T>(scope: Scope, fn: () => T): Computed<T> {

@@ -52,14 +52,14 @@ const goStop = (path: string) => (e: Event) => {
 view {
   div.shell {
     img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
-    { canvas }
+    {{ canvas }}
     div.scrim-top(aria-hidden="true")
     div.scrim-bottom(aria-hidden="true", data-hidden={hasSheet()})
 
     Topbar(path=currentPath, onNavigate=goStop)
     HeroTitle(hidden=hasSheet, isLanding=isLanding, stopIndex=currentStopIndex, stop=currentStop, onNavigate=goStop)
 
-    { routeOutlet }
+    {{ routeOutlet }}
 
     EngineDrawer(open=labOpen, hall=hall, onClose=toggleLab)
   }

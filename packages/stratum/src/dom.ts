@@ -137,7 +137,7 @@ function applyAttr(node: HTMLElement, key: string, value: unknown): void {
   node.setAttribute(key, String(value));
 }
 
-function appendChild(scope: Scope, parent: Node, child: Child): void {
+export function appendChild(scope: Scope, parent: Node, child: Child): void {
   if (child === null || child === undefined || typeof child === "boolean") return;
 
   if (Array.isArray(child)) {
@@ -154,71 +154,51 @@ function appendChild(scope: Scope, parent: Node, child: Child): void {
   if (typeof child === "function") {
     const anchor = document.createComment("s");
     parent.appendChild(anchor);
-    let currentNodes: Node[] = [];
-    let branchScope: Scope | null = null;
+    let text: Text | null = null;
+    // Anything that is not plain text lives between `start` and `anchor`, with a scope of its own.
+    let branch: { scope: Scope; start: Comment } | null = null;
 
     effect(scope, () => {
       const value = (child as () => unknown)();
 
       // Fast path: primitive text update without replacing nodes
-      if (
-        (typeof value === "string" || typeof value === "number") &&
-        currentNodes.length === 1 &&
-        currentNodes[0] instanceof Text
-      ) {
-        const nextText = String(value);
-        if (currentNodes[0].data !== nextText) {
-          currentNodes[0].data = nextText;
+      if (text && (typeof value === "string" || typeof value === "number")) {
+        const next = String(value);
+        if (text.data !== next) {
+          text.data = next;
           domMutationCount++;
         }
         return;
       }
 
-      // Tear down previous dynamic branch cleanly
-      if (branchScope) {
-        branchScope.dispose();
-        branchScope = null;
-      }
-      for (const n of currentNodes) {
-        n.parentNode?.removeChild(n);
+      if (text) {
+        text.remove();
+        text = null;
         domMutationCount++;
       }
-      currentNodes = [];
-
-      if (value === null || value === undefined || typeof value === "boolean") {
-        return;
-      }
-
-      if (value instanceof Node) {
-        anchor.parentNode?.insertBefore(value, anchor);
-        currentNodes = [value];
-        domMutationCount++;
-        return;
-      }
-
-      if (Array.isArray(value)) {
-        const frag = document.createDocumentFragment();
-        const added: Node[] = [];
-        for (const item of value) {
-          if (item instanceof Node) {
-            frag.appendChild(item);
-            added.push(item);
-          } else if (item !== null && item !== undefined && typeof item !== "boolean") {
-            const t = document.createTextNode(String(item));
-            frag.appendChild(t);
-            added.push(t);
-          }
+      if (branch) {
+        branch.scope.dispose();
+        while (branch.start.nextSibling && branch.start.nextSibling !== anchor) {
+          branch.start.nextSibling.remove();
+          domMutationCount++;
         }
-        anchor.parentNode?.insertBefore(frag, anchor);
-        currentNodes = added;
-        domMutationCount += added.length;
+        branch.start.remove();
+        branch = null;
+      }
+      if (value === null || value === undefined || typeof value === "boolean") return;
+
+      if (typeof value === "string" || typeof value === "number") {
+        text = document.createTextNode(String(value));
+        anchor.parentNode?.insertBefore(text, anchor);
+        domMutationCount++;
         return;
       }
 
-      const textNode = document.createTextNode(String(value));
-      anchor.parentNode?.insertBefore(textNode, anchor);
-      currentNodes = [textNode];
-      domMutationCount++;
+      branch = { scope: scope.child("branch"), start: document.createComment("branch") };
+      const content = document.createDocumentFragment();
+      content.appendChild(branch.start);
+      appendChild(branch.scope, content, value as Child);
+      anchor.parentNode?.insertBefore(content, anchor);
     });
     return;
   }
@@ -248,11 +228,7 @@ export function mount(
 ): Scope {
   container.replaceChildren();
   const out = factory(scope);
-  if (Array.isArray(out)) {
-    for (const node of out) container.appendChild(node);
-  } else {
-    container.appendChild(out);
-  }
+  appendChild(scope, container, out);
   scope.onCleanup(() => container.replaceChildren());
   return scope;
 }

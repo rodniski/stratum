@@ -3,7 +3,7 @@
  *
  * Só conhece o que é próprio do formato. TypeScript e CSS saem como texto cru (`script`, `expression`,
  * `stylesheet`) e o editor os colore por injeção. O que exige olhar adiante fica em `src/scanner.c`, que repete
- * as regras de `packages/stratum/src/vite/smx-compiler.ts`: mudou lá, muda aqui.
+ * as regras de `packages/stratum/src/vite/view-parser.ts`: mudou lá, muda aqui.
  */
 module.exports = grammar({
   name: "smx",
@@ -16,6 +16,9 @@ module.exports = grammar({
     $._same_line,
     $._block_open,
     $._expression_open,
+    $._braces_open,
+    $._attribute_open,
+    $._for_source,
     $._raw_text,
     $._bare_value,
     $._error_sentinel,
@@ -58,7 +61,17 @@ module.exports = grammar({
     // --- view ---
     view: ($) => seq("view", "{", repeat($._node), "}"),
 
-    _node: ($) => choice($.element, $.string, $.expression_container),
+    _node: ($) => choice($.for_statement, $.element, $.string, $.expression_container),
+
+    for_statement: ($) =>
+      seq(
+        "for",
+        field("item", $.identifier),
+        optional(seq(",", field("index", $.identifier))),
+        "in",
+        field("list", alias($._for_source, $.expression)),
+        $.block,
+      ),
 
     // Sem atributos, o corpo pode vir na linha de baixo. Com atributos, só na mesma linha.
     element: ($) =>
@@ -105,7 +118,7 @@ module.exports = grammar({
             "=",
             field(
               "value",
-              choice($.string, $.expression_container, alias($._bare_value, $.expression)),
+              choice($.string, $.attribute_expression, alias($._bare_value, $.expression)),
             ),
           ),
         ),
@@ -114,8 +127,14 @@ module.exports = grammar({
     event_name: () => token(prec(1, /(@|on:)[a-zA-Z0-9_:@.-]+/)),
 
     block: ($) => seq(alias($._block_open, "{"), repeat($._node), "}"),
+    // A forma com uma chave só está de saída; o compilador avisa.
     expression_container: ($) =>
-      seq(alias($._expression_open, "{"), optional(alias($._raw_text, $.expression)), "}"),
+      choice(
+        seq(alias($._braces_open, "{{"), optional(alias($._raw_text, $.expression)), "}}"),
+        seq(alias($._expression_open, "{"), optional(alias($._raw_text, $.expression)), "}"),
+      ),
+    attribute_expression: ($) =>
+      seq(alias($._attribute_open, "{"), optional(alias($._raw_text, $.expression)), "}"),
 
     string: ($) =>
       choice(

@@ -33,16 +33,11 @@ export function stratumPlugin(options: StratumPluginOptions = {}): Plugin {
       if (!cleanId.endsWith(".smx")) return null;
 
       const result = compileSmx(code, cleanId);
-      for (const diag of result.diagnostics) {
-        if (diag.severity === "error") {
-          if (strict) {
-            this.error(`[stratum:.smx] ${cleanId}: ${diag.message}`);
-          } else {
-            this.warn(`[stratum:.smx] ${cleanId}: ${diag.message}`);
-          }
-        } else {
-          this.warn(`[stratum:.smx] ${cleanId}: ${diag.message}`);
-        }
+      for (const { severity, line, message } of result.diagnostics) {
+        const text = `[stratum:.smx] ${cleanId}${line ? `:${line}` : ""}: ${message}`;
+        // Sem código gerado não há o que servir, então erro de sintaxe para o build mesmo fora do modo estrito.
+        if (severity === "error" && (strict || !result.code)) this.error(text);
+        else this.warn(text);
       }
 
       const js = await transformWithEsbuild(result.code, `${cleanId}.ts`, {

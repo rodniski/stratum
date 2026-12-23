@@ -21,16 +21,16 @@ view {
       p.lede "A binding subscribes to the signals it reads. When one changes, Stratum updates that text and nothing around it."
       div.gauge {
         p.gauge-value {
-          span { metres() }
+          span {{ metres() }}
           small "m"
         }
-        p.gauge-rock { rock() }
+        p.gauge-rock {{ rock() }}
       }
       div.btns {
         button.btn.btn-main(type="button", @click=drill(10)) "Drill 10 m"
         button.btn(type="button", @click=drill(-10)) "Pull up"
       }
-      p.lab-note(role="status") { writes() === 0 ? "Press a button to count the DOM writes." : writes() === 1 ? "That took 1 DOM write." : "That took " + writes() + " DOM writes." }
+      p.lab-note(role="status") {{ writes() === 0 ? "Press a button to count the DOM writes." : writes() === 1 ? "That took 1 DOM write." : "That took " + writes() + " DOM writes." }}
     }
   }
 }

@@ -47,7 +47,7 @@ ensure count() >= 0
 view {
   section.hero {
     h1.title "RDNSK"
-    span.badge { label() }
+    span.badge {{ label() }}
   }
 }
 
@@ -86,7 +86,7 @@ const canvas = document.createElement("canvas");
 ---
 view {
   div.shell {
-    { canvas }
+    {{ canvas }}
     div.overlay "ok"
   }
 }`;

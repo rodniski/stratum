@@ -1,5 +1,5 @@
 // Scanner do `.smx`: tudo que depende de olhar adiante ou de equilibrar chaves.
-// Cada função diz qual trecho de `smx-compiler.ts` ela repete. Sem estado e sem libc, pra caber no wasm do Zed.
+// Repete as regras de `view-parser.ts` e `smx-compiler.ts`. Sem estado e sem libc, pra caber no wasm do Zed.
 
 #include "tree_sitter/parser.h"
 
@@ -11,6 +11,9 @@ enum TokenType {
   SAME_LINE,
   BLOCK_OPEN,
   EXPRESSION_OPEN,
+  BRACES_OPEN,
+  ATTRIBUTE_OPEN,
+  FOR_SOURCE,
   RAW_TEXT,
   BARE_VALUE,
   ERROR_SENTINEL,
@@ -144,9 +147,27 @@ static bool scan_script(TSLexer *lexer) {
   return content;
 }
 
-// Uma volta de `readBalanced`: consome um caractere e atualiza string e profundidade.
-static void step_balanced(TSLexer *lexer, int32_t *quote, unsigned *depth) {
+// Uma volta de `closingBrace`: consome um caractere, ou um comentário inteiro, e atualiza string e profundidade.
+// `previous` é o caractere anterior: `//` só abre comentário depois de espaço ou chave.
+static void step_balanced(TSLexer *lexer, int32_t *quote, unsigned *depth, int32_t *previous) {
   int32_t c = lexer->lookahead;
+  int32_t before = *previous;
+  *previous = c;
+  if (!*quote && c == '/') {
+    advance(lexer);
+    if (lexer->lookahead == '*') {
+      advance(lexer);
+      int32_t last = 0;
+      while (!lexer->eof(lexer) && !(last == '*' && lexer->lookahead == '/')) {
+        last = lexer->lookahead;
+        advance(lexer);
+      }
+      if (!lexer->eof(lexer)) advance(lexer);
+    } else if (lexer->lookahead == '/' && (is_space(before) || before == '{' || before == '}')) {
+      while (!at_line_end(lexer)) advance(lexer);
+    }
+    return;
+  }
   if (*quote) {
     if (c == '\\') {
       advance(lexer);
@@ -168,11 +189,12 @@ static bool scan_raw_text(TSLexer *lexer) {
   while (is_space(lexer->lookahead)) skip(lexer);
   bool content = false;
   int32_t quote = 0;
+  int32_t previous = '{';
   unsigned depth = 1;
   while (!lexer->eof(lexer)) {
     if (!quote && depth == 1 && lexer->lookahead == '}') break;
     bool space = is_space(lexer->lookahead);
-    step_balanced(lexer, &quote, &depth);
+    step_balanced(lexer, &quote, &depth, &previous);
     if (!space) {
       content = true;
       lexer->mark_end(lexer);
@@ -201,6 +223,37 @@ static bool scan_bare_value(TSLexer *lexer) {
   return content;
 }
 
+// A lista de um `for`: até a primeira `{` fora de parênteses, colchetes e texto.
+static bool scan_for_source(TSLexer *lexer) {
+  while (is_space(lexer->lookahead)) skip(lexer);
+  bool content = false;
+  unsigned nesting = 0;
+  int32_t quote = 0;
+  while (!lexer->eof(lexer)) {
+    int32_t c = lexer->lookahead;
+    if (quote) {
+      if (c == '\\') advance(lexer);
+      else if (c == quote) quote = 0;
+    } else if (is_quote(c)) {
+      quote = c;
+    } else if (c == '{' && nesting == 0) {
+      break;
+    } else if (c == '(' || c == '[' || c == '{') {
+      nesting++;
+    } else if ((c == ')' || c == ']' || c == '}') && nesting > 0) {
+      nesting--;
+    }
+    if (lexer->eof(lexer)) break;
+    advance(lexer);
+    if (!is_space(c)) {
+      content = true;
+      lexer->mark_end(lexer);
+    }
+  }
+  lexer->result_symbol = FOR_SOURCE;
+  return content;
+}
+
 static const char *const HTML_TAGS[] = {
     "div", "span", "p", "a", "h1", "h2", "h3", "h4", "h5", "h6",
     "header", "footer", "main", "nav", "section", "article", "aside",
@@ -223,13 +276,14 @@ static bool looks_like_child_block(TSLexer *lexer) {
   // Texto na frente só abre filhos se o bloco tiver mais de uma linha.
   if (c == '"' || c == '\'') {
     int32_t quote = 0;
+    int32_t previous = '{';
     unsigned depth = 1;
     bool newline = false;
     while (!lexer->eof(lexer)) {
       if (!quote && depth == 1 && lexer->lookahead == '}') return false;
       if (lexer->lookahead == '\n') newline = true;
       else if (newline && !is_space(lexer->lookahead)) return true;
-      step_balanced(lexer, &quote, &depth);
+      step_balanced(lexer, &quote, &depth, &previous);
     }
     return false;
   }
@@ -248,6 +302,10 @@ static bool looks_like_child_block(TSLexer *lexer) {
       if (length < 11) word[length] = (char)lexer->lookahead;
       length++;
       advance(lexer);
+    }
+    if (equals(word, "for") && is_space(lexer->lookahead)) {
+      while (is_space(lexer->lookahead)) advance(lexer);
+      return is_ident_start(lexer->lookahead);
     }
     bool known = false;
     for (unsigned i = 0; length < 11 && i < sizeof(HTML_TAGS) / sizeof(HTML_TAGS[0]); i++) {
@@ -289,6 +347,7 @@ bool tree_sitter_smx_external_scanner_scan(void *payload, TSLexer *lexer, const 
 
   if (valid[SCRIPT]) return scan_script(lexer);
   if (valid[RAW_TEXT]) return scan_raw_text(lexer);
+  if (valid[FOR_SOURCE]) return scan_for_source(lexer);
 
   if (valid[SAME_LINE]) {
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') skip(lexer);
@@ -300,11 +359,26 @@ bool tree_sitter_smx_external_scanner_scan(void *payload, TSLexer *lexer, const 
     }
   }
 
-  if (valid[BLOCK_OPEN] || valid[EXPRESSION_OPEN] || valid[BARE_VALUE]) {
+  if (valid[BLOCK_OPEN] || valid[EXPRESSION_OPEN] || valid[ATTRIBUTE_OPEN] || valid[BARE_VALUE]) {
     while (is_space(lexer->lookahead)) skip(lexer);
-    if (lexer->lookahead == '{' && (valid[BLOCK_OPEN] || valid[EXPRESSION_OPEN])) {
+    if (lexer->lookahead == '{') {
       advance(lexer);
       lexer->mark_end(lexer);
+      if (valid[ATTRIBUTE_OPEN]) {
+        lexer->result_symbol = ATTRIBUTE_OPEN;
+        return true;
+      }
+      // Depois da lista de um `for` só cabe o bloco.
+      if (!valid[EXPRESSION_OPEN]) {
+        lexer->result_symbol = BLOCK_OPEN;
+        return true;
+      }
+      if (lexer->lookahead == '{') {
+        advance(lexer);
+        lexer->mark_end(lexer);
+        lexer->result_symbol = BRACES_OPEN;
+        return true;
+      }
       lexer->result_symbol = valid[BLOCK_OPEN] && looks_like_child_block(lexer) ? BLOCK_OPEN : EXPRESSION_OPEN;
       return true;
     }

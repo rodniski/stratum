@@ -259,6 +259,10 @@
       "members": [
         {
           "type": "SYMBOL",
+          "name": "for_statement"
+        },
+        {
+          "type": "SYMBOL",
           "name": "element"
         },
         {
@@ -268,6 +272,69 @@
         {
           "type": "SYMBOL",
           "name": "expression_container"
+        }
+      ]
+    },
+    "for_statement": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "for"
+        },
+        {
+          "type": "FIELD",
+          "name": "item",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ","
+                },
+                {
+                  "type": "FIELD",
+                  "name": "index",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "in"
+        },
+        {
+          "type": "FIELD",
+          "name": "list",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_for_source"
+            },
+            "named": true,
+            "value": "expression"
+          }
+        },
+        {
+          "type": "SYMBOL",
+          "name": "block"
         }
       ]
     },
@@ -564,7 +631,7 @@
                       },
                       {
                         "type": "SYMBOL",
-                        "name": "expression_container"
+                        "name": "attribute_expression"
                       },
                       {
                         "type": "ALIAS",
@@ -628,13 +695,88 @@
       ]
     },
     "expression_container": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_braces_open"
+              },
+              "named": false,
+              "value": "{{"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_raw_text"
+                  },
+                  "named": true,
+                  "value": "expression"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            },
+            {
+              "type": "STRING",
+              "value": "}}"
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_expression_open"
+              },
+              "named": false,
+              "value": "{"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_raw_text"
+                  },
+                  "named": true,
+                  "value": "expression"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            },
+            {
+              "type": "STRING",
+              "value": "}"
+            }
+          ]
+        }
+      ]
+    },
+    "attribute_expression": {
       "type": "SEQ",
       "members": [
         {
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_expression_open"
+            "name": "_attribute_open"
           },
           "named": false,
           "value": "{"
@@ -827,6 +969,18 @@
     {
       "type": "SYMBOL",
       "name": "_expression_open"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_braces_open"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_attribute_open"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_for_source"
     },
     {
       "type": "SYMBOL",

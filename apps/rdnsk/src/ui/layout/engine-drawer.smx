@@ -37,36 +37,36 @@ view {
     div.telemetry-grid {
       div.metric {
         span.m-label "Backend"
-        strong.m-val { metrics().backend }
+        strong.m-val {{ metrics().backend }}
       }
       div.metric {
         span.m-label "Frame Rate"
-        strong.m-val { metrics().fps + " fps" }
+        strong.m-val {{ metrics().fps + " fps" }}
       }
       div.metric {
         span.m-label "Zig Kernel"
-        strong.m-val { metrics().wasmKb + " KB · " + metrics().zigMicros + " µs" }
+        strong.m-val {{ metrics().wasmKb + " KB · " + metrics().zigMicros + " µs" }}
       }
       div.metric {
         span.m-label "Native Splat"
-        strong.m-val { metrics().splatStatus }
+        strong.m-val {{ metrics().splatStatus }}
       }
       div.metric {
         span.m-label "Contracts"
-        strong.m-val { metrics().invariantsOk ? "VERIFIED" : "BREACH" }
+        strong.m-val {{ metrics().invariantsOk ? "VERIFIED" : "BREACH" }}
       }
       div.metric {
         span.m-label "DOM / Scopes"
-        strong.m-val { metrics().domMutations + " ops · " + metrics().resources + " owned" }
+        strong.m-val {{ metrics().domMutations + " ops · " + metrics().resources + " owned" }}
       }
     }
 
     div.neural-block {
       div.neural-title {
         span "GPU Neural Field (8 → 16 → 16 → 4 MLP)"
-        span.neural-loss { "Loss: " + metrics().neuralLoss }
+        span.neural-loss {{ "Loss: " + metrics().neuralLoss }}
       }
-      p.neural-source { metrics().neuralSource }
+      p.neural-source {{ metrics().neuralSource }}
 
       div.preset-row {
         button.chip(type="button", data-active={hall.neuralPreset() === "spring"}, @click=selectPreset("spring")) "Spring"
@@ -76,12 +76,12 @@ view {
       }
 
       label.slider-row {
-        span { "Art ↔ Realism: " + hall.painterly().toFixed(2) }
+        span {{ "Art ↔ Realism: " + hall.painterly().toFixed(2) }}
         input(type="range", min="0", max="1.6", step="0.05", value={hall.painterly()}, @input=onPainterlyInput)
       }
 
       label.slider-row {
-        span { "Neural Dust Field: " + hall.neuralStrength().toFixed(2) + "x" }
+        span {{ "Neural Dust Field: " + hall.neuralStrength().toFixed(2) + "x" }}
         input(type="range", min="0", max="2.2", step="0.05", value={hall.neuralStrength()}, @input=onGainInput)
       }
 

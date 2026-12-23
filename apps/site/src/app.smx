@@ -23,7 +23,7 @@ ZigKernel.load(import.meta.env.BASE_URL + "stratum-kernel.wasm")
 
 view {
   div.page {
-    { descent.canvas }
+    {{ descent.canvas }}
     Hero(descent=descent)
     main(id="descent", class="descent") {
       ViewLayer()

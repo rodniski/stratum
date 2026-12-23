@@ -12,19 +12,19 @@ view {
     div.layer-copy {
       p.layer-name "kernel"
       h2 "The springs run in Zig"
-      p.lede { "The kernel is " + lab.kilobytes() + " KB of WebAssembly that allocates nothing. It steps every spring on this page, including the one moving the core beside you." }
-      { lab.field }
+      p.lede {{ "The kernel is " + lab.kilobytes() + " KB of WebAssembly that allocates nothing. It steps every spring on this page, including the one moving the core beside you." }}
+      {{ lab.field }}
       div.sliders {
         label.slider {
-          span { "Stiffness " + lab.stiffness() }
+          span {{ "Stiffness " + lab.stiffness() }}
           input(id="stiffness", type="range", min="20", max="600", step="10", value={lab.stiffness()}, @input=(e) => lab.stiffness.set(read(e)))
         }
         label.slider {
-          span { "Damping " + lab.damping() }
+          span {{ "Damping " + lab.damping() }}
           input(id="damping", type="range", min="2", max="40", step="1", value={lab.damping()}, @input=(e) => lab.damping.set(read(e)))
         }
       }
-      p.lab-note { kernel() === null ? "Loading the kernel." : "Pull the disc and let go. Average step: " + (lab.micros() || "…") + " µs." }
+      p.lab-note {{ kernel() === null ? "Loading the kernel." : "Pull the disc and let go. Average step: " + (lab.micros() || "…") + " µs." }}
     }
   }
 }

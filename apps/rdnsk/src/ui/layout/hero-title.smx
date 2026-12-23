@@ -25,9 +25,9 @@ view {
     }
 
     section.corner-stop(data-visible={!isLanding() || stopIndex() > 0}) {
-      p.scene-numeral { stop().numeral }
+      p.scene-numeral {{ stop().numeral }}
       h2.scene-heading {
-        a.scene-heading-link(href={stop().path}, @click=(e: Event) => onNavigate(stop().path)(e)) { stop().name }
+        a.scene-heading-link(href={stop().path}, @click=(e: Event) => onNavigate(stop().path)(e)) {{ stop().name }}
       }
     }
   }

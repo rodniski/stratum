@@ -45,16 +45,77 @@ view {
       (block (element name: (tag_name) (expression_container (expression)))))))
 
 ==================
-Chave dupla é um bloco com uma expressão
+Chave dupla é sempre expressão, até com cara de tag ou de objeto
 ==================
 
-view { span {{ count() }} }
+view {
+  span {{ count() }}
+  div {{ span ("x") }}
+  p(data-a={{ a: 1 }}) {{ pick({ a: { b: 1 } }) }}
+  div { {{ canvas }} b "x" }
+  {{ canvas }}
+}
 
 ---
 
 (source_file
   (view
-    (element name: (tag_name) (block (expression_container (expression))))))
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name)
+      (attributes (attribute name: (attribute_name) value: (attribute_expression (expression))))
+      (expression_container (expression)))
+    (element name: (tag_name)
+      (block (expression_container (expression)) (element name: (tag_name) (string))))
+    (expression_container (expression))))
+
+==================
+Laço, com e sem índice, dentro de laço
+==================
+
+view {
+  ul { for item, i in items().filter((x) => { return x.on; }) { li {{ item.name }} } }
+  for g in groups {
+    for t in g["{"] { form.f(for="x") }
+  }
+}
+
+---
+
+(source_file
+  (view
+    (element name: (tag_name)
+      (block
+        (for_statement item: (identifier) index: (identifier) list: (expression)
+          (block (element name: (tag_name) (expression_container (expression)))))))
+    (for_statement item: (identifier) list: (expression)
+      (block
+        (for_statement item: (identifier) list: (expression)
+          (block
+            (element name: (tag_name) (class_name)
+              (attributes (attribute name: (attribute_name) value: (string))))))))))
+
+==================
+Aspas e chaves em comentário não contam
+==================
+
+view {
+  // don't }
+  p {{ f(1) /* it's } */ }}
+}
+
+style {
+  /* don't } */
+  .a { background: url(https://x.dev/a.png); }
+}
+
+---
+
+(source_file
+  (view
+    (comment)
+    (element name: (tag_name) (expression_container (expression))))
+  (style (stylesheet)))
 
 ==================
 Texto na frente: concatenação em uma linha, filhos em várias
@@ -138,7 +199,7 @@ view {
         (attribute name: (attribute_name))
         (attribute name: (event_name) value: (expression))
         (attribute name: (event_name) value: (expression))
-        (attribute name: (attribute_name) value: (expression_container (expression))))
+        (attribute name: (attribute_name) value: (attribute_expression (expression))))
       (string))
     (element name: (component_name)
       (attributes (attribute name: (attribute_name) value: (expression))))

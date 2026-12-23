@@ -17,6 +17,7 @@ export {
   mountStyle,
   resetDomMutationCount,
 } from "./dom";
+export { each } from "./list";
 export {
   MLP_BUFFER_FLOATS,
   MLP_PARAM_COUNT,
@@ -37,6 +38,7 @@ export {
   ensure,
   type Signal,
   signal,
+  untrack,
 } from "./reactivity";
 export { createRouter, type Router } from "./router";
 export { type Cleanup, type Ownable, Scope, ScopeDisposedError } from "./scope";
