@@ -1,6 +1,7 @@
 ---
-import { createRouter, type NeuralPreset } from "@stratum/core";
-import { createStage, STOPS, stopIndexForPath } from "./stage";
+import { createRouter, effect, type NeuralPreset } from "@stratum/core";
+import { createStage, STOPS } from "./stage";
+import { createWorksShell } from "./works/bench";
 
 const router = createRouter(scope);
 router.interceptLinks();
@@ -10,9 +11,27 @@ canvas.className = "stratum-canvas";
 canvas.setAttribute("aria-hidden", "true");
 const stage = createStage(scope, canvas, router);
 
+// Persistent Opus-style Bench host: mounts once on `/works*` and stays alive between list & case study
+const worksMount = document.createElement("div");
+worksMount.className = "works-mount";
+let worksScope: ReturnType<typeof scope.child> | null = null;
+
+effect(scope, () => {
+  const inWorks = router.path().startsWith("/works");
+  if (inWorks && !worksScope) {
+    worksScope = scope.child("works-shell");
+    worksMount.replaceChildren(createWorksShell(worksScope, router));
+  } else if (!inWorks && worksScope) {
+    worksScope.dispose();
+    worksScope = null;
+    worksMount.replaceChildren();
+  }
+});
+
 state labOpen = false
 
 derived currentPath = router.path()
+derived inWorks = currentPath().startsWith("/works")
 derived currentStopIndex = stage.activeStop()
 derived currentStop = STOPS[currentStopIndex()] ?? STOPS[0]
 derived isLanding = currentPath() === "/"
@@ -22,7 +41,7 @@ derived metrics = stage.telemetry()
 ensure currentStopIndex() >= 0 && currentStopIndex() < STOPS.length
 ensure stage.neuralStrength() >= 0 && stage.neuralStrength() <= 2.5
 
-// Keyboard shortcut: N toggles Engine & Neural Lab
+// Secret keyboard shortcut: N opens Engine & Neural Lab (header stays completely clean!)
 scope.listen(window, "keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key.toLowerCase() === "n") labOpen.set((v) => !v);
@@ -31,12 +50,10 @@ scope.listen(window, "keydown", (e) => {
 const toggleLab = () => labOpen.set((v) => !v);
 const selectPreset = (preset: NeuralPreset) => () => stage.setPreset(preset);
 const onGainInput = (e: Event) => {
-  const val = Number((e.target as HTMLInputElement).value);
-  stage.setNeuralStrength(val);
+  stage.setNeuralStrength(Number((e.target as HTMLInputElement).value));
 };
 const onPainterlyInput = (e: Event) => {
-  const val = Number((e.target as HTMLInputElement).value);
-  stage.setPainterly(val);
+  stage.setPainterly(Number((e.target as HTMLInputElement).value));
 };
 const onUploadWeights = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
@@ -46,7 +63,7 @@ const onUploadWeights = (e: Event) => {
 };
 const goStop = (path: string) => (e: Event) => {
   e.preventDefault();
-  router.navigate(path);
+  router.navigate(path, { transition: false });
 };
 ---
 
@@ -55,52 +72,38 @@ view {
     img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
     { canvas }
     div.scrim-top(aria-hidden="true")
-    div.scrim-bottom(aria-hidden="true")
+    div.scrim-bottom(aria-hidden="true", data-hidden={inWorks()})
 
     header.topbar {
       a.brand(href="/", @click=goStop("/")) {
         span.mark "RDNSK"
-        span.role "Guilherme Rodniski · Software Engineer"
       }
 
       nav.nav(aria-label="Primary") {
-        a.nav-link(href="/works", data-active={currentStopIndex() === 1}, @click=goStop("/works")) "I · Designs"
-        a.nav-link(href="/writing", data-active={currentStopIndex() === 2}, @click=goStop("/writing")) "II · Writing"
-        a.nav-link(href="/meditations", data-active={currentStopIndex() === 3}, @click=goStop("/meditations")) "III · Meditations"
-        button.lab-toggle(type="button", data-open={labOpen()}, @click=toggleLab) {
-          span.dot
-          span "Engine & Neural"
+        a.nav-link(href="/works", data-active={currentPath().startsWith("/works")}, @click=goStop("/works")) "I · Designs"
+        a.nav-link(href="/writing", data-active={currentPath().startsWith("/writing")}, @click=goStop("/writing")) "II · Writing"
+        a.nav-link(href="/meditations", data-active={currentPath().startsWith("/meditations")}, @click=goStop("/meditations")) "III · Meditations"
+      }
+    }
+
+    main.scene-overlay(data-hidden={inWorks()}) {
+      section.arrival-block(data-visible={isLanding() && currentStopIndex() === 0}) {
+        h1.arrival-title "RDNSK"
+        p.arrival-role {
+          span "Guilherme Rodniski"
+          span.role-dim ", Software Engineer"
+        }
+      }
+
+      section.corner-stop(data-visible={!isLanding() || currentStopIndex() > 0}) {
+        p.scene-numeral { currentStop().numeral }
+        h2.scene-heading {
+          a.scene-heading-link(href={currentStop().path}, @click=goStop(currentStop().path)) { currentStop().name }
         }
       }
     }
 
-    main.stage-content {
-      section.headline(data-landing={isLanding()}) {
-        p.eyebrow { currentStop().formation }
-        h1.display-title {
-          span.numeral { currentStop().index > 0 ? currentStop().numeral + " · " : "" }
-          span { currentStop().name }
-        }
-        p.lead { currentStop().subtitle }
-      }
-
-      section.sheet(data-visible={!isLanding()}) {
-        {
-          currentStop().notes.map((item) => {
-            const card = document.createElement("article");
-            card.className = "piece-card";
-            card.innerHTML = `<span class="piece-meta"></span><h2 class="piece-title"></h2><p class="piece-body"></p>`;
-            const m = card.querySelector(".piece-meta");
-            const t = card.querySelector(".piece-title");
-            const b = card.querySelector(".piece-body");
-            if (m) m.textContent = item.meta;
-            if (t) t.textContent = item.title;
-            if (b) b.textContent = item.body;
-            return card;
-          })
-        }
-      }
-    }
+    { worksMount }
 
     aside.neural-drawer(data-open={labOpen()}, aria-label="Stratum Engine & Neural Field") {
       div.drawer-head {
@@ -150,29 +153,24 @@ view {
         }
 
         label.slider-row {
-          span { "Art ↔ Realism (resolves on approach): " + stage.painterly().toFixed(2) }
+          span { "Art ↔ Realism: " + stage.painterly().toFixed(2) }
           input(type="range", min="0", max="1.6", step="0.05", value={stage.painterly()}, @input=onPainterlyInput)
         }
 
         label.slider-row {
-          span { "Neural Influence: " + stage.neuralStrength().toFixed(2) + "x" }
+          span { "Neural Dust Field: " + stage.neuralStrength().toFixed(2) + "x" }
           input(type="range", min="0", max="2.2", step="0.05", value={stage.neuralStrength()}, @input=onGainInput)
         }
 
         div.action-row {
-          button.action-btn(type="button", @click=() => stage.trainLive(60)) "Train 60 SGD Steps Live"
+          button.action-btn(type="button", @click=() => stage.trainLive(60)) "Train 60 SGD Steps"
           label.action-btn.upload-btn {
-            span "Load .safetensors / .json"
+            span "Load .safetensors"
             input.hidden-file(type="file", accept=".safetensors,.json", @change=onUploadWeights)
           }
-          button.action-btn.ghost(type="button", @click=() => stage.exportWeightsFile()) "Export .safetensors"
+          button.action-btn.ghost(type="button", @click=() => stage.exportWeightsFile()) "Export"
         }
       }
-    }
-
-    footer.foot {
-      span.foot-note "Built with Stratum (.rdnk · Zig Wasm · WebGPU Compute · Zero React)"
-      span.foot-hint "Scroll or pick a wing · Press N for Neural & Engine Lab"
     }
   }
 }
@@ -180,53 +178,43 @@ view {
 style {
   .shell {
     position: relative;
-    min-height: 100vh;
+    min-height: 100svh;
     z-index: 2;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
   }
 
   .topbar {
     position: fixed;
     inset: 0 0 auto 0;
-    z-index: 10;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    padding: 1.4rem 2.2rem;
+    padding: 1.45rem 5%;
   }
 
   .brand {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
+    display: inline-flex;
+    align-items: baseline;
   }
 
   .mark {
     font-family: var(--font-display);
-    font-size: 1.15rem;
-    letter-spacing: 0.22em;
+    font-size: 1.05rem;
+    letter-spacing: 0.24em;
     color: var(--marble);
-  }
-
-  .role {
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    color: var(--marble-dim);
   }
 
   .nav {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1.4rem;
+    gap: 1.75rem;
   }
 
   .nav-link {
     font-family: var(--font-display);
-    font-size: 0.86rem;
+    font-size: 0.875rem;
     letter-spacing: 0.08em;
     color: var(--marble-dim);
     padding-bottom: 0.25rem;
@@ -240,111 +228,85 @@ style {
     border-bottom-color: var(--gold);
   }
 
-  .lab-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.85rem;
-    border: 1px solid var(--gold-line);
-    border-radius: 999px;
-    background: rgba(18, 14, 11, 0.62);
-    backdrop-filter: blur(10px);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--marble);
-    cursor: pointer;
-    transition: border-color 200ms ease, background 200ms ease;
-  }
-
-  .lab-toggle:hover,
-  .lab-toggle[data-open] {
-    border-color: var(--gold);
-    background: rgba(214, 174, 94, 0.14);
-  }
-
-  .dot {
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 999px;
-    background: var(--gold);
-    box-shadow: 0 0 10px var(--gold);
-  }
-
-  .stage-content {
-    position: relative;
-    z-index: 3;
-    margin-top: auto;
-    padding: 7rem 2.2rem 4.2rem;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 29rem);
-    align-items: end;
-    gap: 2.5rem;
-  }
-
-  .headline {
-    max-width: 38rem;
-  }
-
-  .eyebrow {
-    margin: 0 0 0.6rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-
-  .display-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: clamp(2.6rem, 6vw, 4.8rem);
-    line-height: 1.02;
-    letter-spacing: 0.04em;
-    color: var(--marble);
-  }
-
-  .numeral {
-    color: var(--gold);
-  }
-
-  .lead {
-    margin: 0.9rem 0 0;
-    font-family: var(--font-serif);
-    font-size: 1.15rem;
-    line-height: 1.55;
-    color: var(--marble-dim);
-  }
-
-  .sheet {
-    view-transition-name: sheet;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    opacity: 0;
-    transform: translateY(14px);
+  .scene-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
     pointer-events: none;
-    transition: opacity 380ms ease, transform 480ms cubic-bezier(0.05, 0.7, 0.1, 1);
+    transition: opacity 320ms ease;
   }
 
-  .sheet[data-visible] {
+  .scene-overlay[data-hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .arrival-block,
+  .corner-stop {
+    position: absolute;
+    bottom: 3.5rem;
+    left: 5%;
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: opacity 420ms cubic-bezier(0.05, 0.7, 0.1, 1), transform 520ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+
+  .arrival-block[data-visible],
+  .corner-stop[data-visible] {
     opacity: 1;
     transform: translateY(0);
     pointer-events: auto;
   }
 
+  .arrival-title {
+    margin: 0 0 0 -0.04em;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(4.5rem, 14vw, 13.5rem);
+    line-height: 0.82;
+    letter-spacing: 0.02em;
+    color: var(--marble);
+    text-shadow: 0 2px 32px rgba(18, 14, 11, 0.65);
+  }
+
+  .arrival-role {
+    margin: 1.75rem 0 0;
+    font-family: var(--font-sans);
+    font-size: clamp(0.95rem, 1.15vw, 1.125rem);
+    color: var(--marble);
+    text-shadow: 0 1px 18px rgba(18, 14, 11, 0.75);
+  }
+
+  .role-dim {
+    color: var(--marble-dim);
+  }
+
+  .scene-heading-link {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    transition: text-decoration-color 280ms ease;
+  }
+
+  .scene-heading-link:hover,
+  .scene-heading-link:focus-visible {
+    text-decoration-color: var(--gold);
+  }
+
   .neural-drawer {
     position: fixed;
     right: 2rem;
-    top: 5.2rem;
-    width: min(26rem, calc(100vw - 2rem));
-    z-index: 20;
-    padding: 1.25rem;
+    top: 4.8rem;
+    width: min(25rem, calc(100vw - 2rem));
+    z-index: 30;
+    padding: 1.2rem;
     border: 1px solid var(--gold-line);
-    border-radius: 0.75rem;
-    background: rgba(18, 14, 11, 0.88);
+    border-radius: 0.6rem;
+    background: rgba(18, 14, 11, 0.90);
     backdrop-filter: blur(18px);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
     opacity: 0;
     transform: translateY(-10px) scale(0.98);
     pointer-events: none;
@@ -361,7 +323,7 @@ style {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 0.8rem;
+    padding-bottom: 0.75rem;
     border-bottom: 1px solid var(--gold-line);
   }
 
@@ -382,14 +344,14 @@ style {
   .telemetry-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-    margin: 0.9rem 0;
+    gap: 0.6rem;
+    margin: 0.85rem 0;
   }
 
   .metric {
-    padding: 0.55rem 0.7rem;
+    padding: 0.5rem 0.65rem;
     border: 1px solid rgba(239, 229, 211, 0.1);
-    border-radius: 0.45rem;
+    border-radius: 0.4rem;
     background: rgba(29, 22, 17, 0.65);
     display: flex;
     flex-direction: column;
@@ -397,32 +359,31 @@ style {
   }
 
   .m-label {
-    font-size: 0.65rem;
+    font-size: 0.64rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--marble-faint);
   }
 
   .m-val {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--marble);
   }
 
   .neural-block {
-    padding-top: 0.85rem;
+    padding-top: 0.8rem;
     border-top: 1px solid var(--gold-line);
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
+    gap: 0.65rem;
   }
 
   .neural-title {
     display: flex;
     justify-content: space-between;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     color: var(--gold);
-    letter-spacing: 0.04em;
   }
 
   .neural-loss {
@@ -432,22 +393,22 @@ style {
 
   .neural-source {
     margin: 0;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     color: var(--marble-dim);
   }
 
   .preset-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
   .chip {
-    padding: 0.3rem 0.65rem;
+    padding: 0.28rem 0.6rem;
     border: 1px solid rgba(239, 229, 211, 0.16);
     border-radius: 999px;
     background: transparent;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: var(--marble-dim);
     cursor: pointer;
   }
@@ -462,8 +423,8 @@ style {
   .slider-row {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.74rem;
+    gap: 0.3rem;
+    font-size: 0.72rem;
     color: var(--marble-dim);
   }
 
@@ -475,15 +436,15 @@ style {
   .action-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.4rem;
   }
 
   .action-btn {
-    padding: 0.45rem 0.75rem;
+    padding: 0.42rem 0.7rem;
     border: 1px solid var(--gold);
-    border-radius: 0.4rem;
+    border-radius: 0.35rem;
     background: rgba(214, 174, 94, 0.14);
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: var(--marble);
     cursor: pointer;
     display: inline-flex;
@@ -500,33 +461,17 @@ style {
     display: none;
   }
 
-  .foot {
-    position: fixed;
-    inset: auto 0 0 0;
-    z-index: 4;
-    display: flex;
-    justify-content: space-between;
-    padding: 0.9rem 2.2rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    color: var(--marble-faint);
-    pointer-events: none;
-  }
-
   @media (max-width: 900px) {
     .topbar {
-      flex-direction: column;
-      align-items: flex-start;
       padding: 1rem 1.25rem;
     }
-    .stage-content {
-      grid-template-columns: 1fr;
-      padding: 8rem 1.25rem 3.5rem;
+    .nav {
+      gap: 1rem;
     }
-    .foot {
-      flex-direction: column;
-      gap: 0.25rem;
-      padding: 0.75rem 1.25rem;
+    .arrival-block,
+    .corner-stop {
+      bottom: 2.5rem;
+      left: 1.25rem;
     }
   }
 }
