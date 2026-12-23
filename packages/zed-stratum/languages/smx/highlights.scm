@@ -9,10 +9,13 @@
   "state"
   "derived"
   "ensure"
+  "for"
+  "in"
 ] @keyword
 
 (state name: (identifier) @variable)
 (derived name: (identifier) @variable)
+(for_statement (identifier) @variable)
 (type) @type
 
 ; Seletores
@@ -38,6 +41,8 @@
 ] @punctuation.delimiter
 
 [
+  "{{"
+  "}}"
   "{"
   "}"
   "("

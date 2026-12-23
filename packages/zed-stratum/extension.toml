@@ -8,5 +8,5 @@ repository = "https://github.com/rodniski/stratum"
 
 [grammars.smx]
 repository = "https://github.com/rodniski/stratum"
-rev = "2042d22ec3f171bb094eb364382d1d872ca8b661"
+rev = "1ecc220be98aad8d93f730ffe9389a4ac06e6c85"
 path = "packages/zed-stratum/grammar"

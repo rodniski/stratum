@@ -11,7 +11,7 @@ Extensão do Zed que colore arquivos `.smx`. Traz também o tema Stratum e um í
 
 ## Mudar a gramática
 
-`grammar/src/scanner.c` repete regras de `packages/stratum/src/vite/smx-compiler.ts`. Se mudar uma, mude a outra.
+`grammar/src/scanner.c` repete regras de `packages/stratum/src/vite/view-parser.ts`. Se mudar uma, mude a outra.
 
 O Zed lê a gramática do commit indicado em `rev`, no `extension.toml`, e ignora o que não foi commitado:
 
