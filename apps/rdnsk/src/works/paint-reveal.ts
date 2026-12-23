@@ -62,18 +62,18 @@ export function createPaintReveal(
 
   const defs = svgEl("defs", {});
 
-  // Subtle organic bristle displacement on the mask stroke edges (gives genuine brush texture!)
+  // Subtle organic bristle displacement in objectBoundingBox [0..1] units!
   const filter = svgEl("filter", {
     id: filterId,
-    x: "-15%",
-    y: "-15%",
-    width: "130%",
-    height: "130%",
+    x: "-12%",
+    y: "-12%",
+    width: "124%",
+    height: "124%",
   });
   filter.appendChild(
     svgEl("feTurbulence", {
       type: "fractalNoise",
-      baseFrequency: "0.032 0.14",
+      baseFrequency: "5.5 22",
       numOctaves: 3,
       seed: (revealUid * 17) % 97,
       result: "noise",
@@ -83,7 +83,7 @@ export function createPaintReveal(
     svgEl("feDisplacementMap", {
       in: "SourceGraphic",
       in2: "noise",
-      scale: 16,
+      scale: 0.055,
       xChannelSelector: "R",
       yChannelSelector: "G",
     }),
@@ -157,8 +157,8 @@ export function createPaintReveal(
     const p = svgEl("path", {
       d: dl.d,
       fill: "none",
-      stroke: "rgba(214, 174, 94, 0.85)",
-      "stroke-width": 0.45,
+      stroke: "rgba(214, 174, 94, 0.82)",
+      "stroke-width": 1,
       "vector-effect": "non-scaling-stroke",
       pathLength: 1,
     });
