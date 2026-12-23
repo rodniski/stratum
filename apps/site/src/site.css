@@ -55,6 +55,8 @@ h1 span { display: block; white-space: nowrap; }
   transition: transform 140ms var(--ease-out), background-color 160ms ease;
 }
 .quiet { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-underline-offset: .3em; text-decoration-thickness: 1px; text-decoration-color: var(--vein); transition: text-decoration-color 160ms ease; }
+/* No celular o .grab cobre o pé da dobra; os dois links sobem acima dele, o resto continua arrastável. */
+.cta, .quiet { position: relative; z-index: 1; }
 .cta:active, .btn:active { transform: scale(.97); }
 
 .layer-labels, .grab { position: absolute; top: 0; }
@@ -64,6 +66,7 @@ h1 span { display: block; white-space: nowrap; }
 .layer-labels small { font-size: .84rem; line-height: 1.35; }
 .grab { right: var(--side); width: clamp(230px, 25vw, 370px); height: 100%; cursor: grab; touch-action: pan-y; }
 .grab:active { cursor: grabbing; }
+.no-core .grab { display: none; }
 
 /* ---------- Descida ---------- */
 .descent { position: relative; z-index: 1; padding-block: 30vh; }
@@ -89,6 +92,8 @@ h1 span { display: block; white-space: nowrap; }
 .editor pre { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .editor textarea { position: relative; display: block; resize: none; background: transparent; color: transparent; caret-color: var(--rose); }
 .editor textarea::selection { background: rgb(229 115 138 / .28); }
+/* iOS dá zoom ao focar campo com menos de 16px. O pre muda junto, senão a cópia colorida se descola do cursor. */
+@media (pointer: coarse) { .editor pre, .editor textarea { font-size: 16px; } }
 .k { color: var(--rose); } .c { color: var(--rose-pale); } .s { color: #a9c0c9; } .d { color: #8a969d; }
 .lab-live { background: var(--rose-deep); padding: 1.1rem 1.25rem; min-height: 5rem; overflow: auto; }
 .lab-live .core { display: flex; align-items: center; gap: 1.25rem; }
@@ -175,6 +180,26 @@ h1 span { display: block; white-space: nowrap; }
   .layer-copy { width: auto; background: var(--basalt); padding: 3rem var(--side) 3.5rem; }
   .start-grid { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   .sliders { grid-template-columns: 1fr; gap: .75rem; }
+  /* Os comandos quebram em vez de rolar; o <wbr> depois de cada "/" (start.smx) faz a URL quebrar na barra. */
+  .commands pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* Sem WebGL não há núcleo pra mostrar: some a metade de baixo da dobra e a janela acima de cada texto. */
+  .no-core .hero { height: auto; }
+  .no-core .descent { padding-top: 0; }
+  .no-core .layer { padding-top: 0; }
+}
+/* Abaixo de 360px a barra da dobra não cabe (o lockup, Docs e GitHub com 2rem de vão pedem uns 348px). */
+@media (max-width: 359px) {
+  .hero-bar { gap: .75rem; }
+  .hero-bar .lockup { gap: .5rem; }
+  .hero-bar .word { font-size: 1.2rem; }
+  /* 1rem a menos de respiro deixa "github.com/rodniski/stratum" numa linha só em 320px. */
+  .commands { padding-inline: 1rem; }
+}
+/* Área de toque de 44px nos controles que o desenho deixa menores. */
+@media (pointer: coarse) {
+  a.lockup { min-height: 44px; }
+  .bar-link { min-width: 44px; justify-content: center; }
+  .slider input { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mark-enter .tilt, .mark-enter .cap { animation: none; }

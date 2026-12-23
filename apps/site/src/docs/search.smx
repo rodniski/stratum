@@ -8,7 +8,10 @@ derived empty = search.state() === "loading" ? "Loading the index." : search.sta
 view {
   dialog.search(ref=search.bind, aria-label="Search the docs", @click=search.backdrop) {
     div.search-box {
-      input(id="search-input", ref=search.bindInput, type="text", enterkeyhint="go", placeholder="Search the docs", autocomplete="off", spellcheck="false", role="combobox", aria-expanded="true", aria-controls="search-hits", aria-activedescendant={"hit-" + search.active()}, @input=search.type, @keydown=search.keys)
+      div.search-row {
+        input(id="search-input", ref=search.bindInput, type="text", enterkeyhint="go", placeholder="Search the docs", autocomplete="off", spellcheck="false", role="combobox", aria-expanded="true", aria-controls="search-hits", aria-activedescendant={"hit-" + search.active()}, @input=search.type, @keydown=search.keys)
+        button.search-close(type="button", @click=search.close) "Close"
+      }
       div.search-hits(id="search-hits", role="listbox", aria-label="Results") {
         for hit, i in search.hits() {
           a(id={"hit-" + i()}, role="option", tabindex="-1", href={hit.url}, aria-selected={i() === search.active() ? "true" : "false"}, @click=search.close, @pointermove=() => search.active.set(i())) {

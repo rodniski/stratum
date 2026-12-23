@@ -93,6 +93,12 @@ article .lab-live ul { margin-bottom: 0; padding: 0; list-style: none; }
 .search-hits a[aria-selected="true"] { background: var(--rose); color: var(--basalt); }
 .search-hits a[aria-selected="true"] small { color: inherit; }
 .search-empty { padding: .9rem 1.25rem 1.2rem; color: var(--ash); }
+/* A página atrás não rola com a busca aberta; scrollbar-gutter evita o salto de largura onde a barra ocupa espaço. */
+html:has(dialog.search[open]) { overflow: hidden; scrollbar-gutter: stable; }
+/* O botão de fechar só existe no toque, onde não há Esc nem Ctrl+K. */
+.search-row { display: flex; align-items: center; }
+.search-row input { flex: 1; min-width: 0; }
+.search-close { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .docs-side a:hover, .docs-toc a:hover { color: var(--bone); }
@@ -101,7 +107,16 @@ article .lab-live ul { margin-bottom: 0; padding: 0; list-style: none; }
   .code:hover .code-copy { opacity: 1; }
   .anchor:hover { text-decoration: underline; text-decoration-color: var(--rose); text-decoration-thickness: 2px; text-underline-offset: .15em; }
 }
-@media (pointer: coarse) { .code-copy { opacity: 1; min-height: 40px; } article .code pre { padding-right: 6rem; } }
+/* No toque não há hover: o botão fica sempre à vista, e o código começa abaixo dele (.5rem + 44px < 3.5rem) pra nenhuma linha correr por baixo. */
+@media (pointer: coarse) {
+  .code-copy { opacity: 1; min-height: 44px; }
+  article .code pre { padding-top: 3.5rem; }
+  /* Alvos de 44px sem mexer no texto: o padding cresce a área e a margem negativa devolve o espaço. */
+  .docs-edit { padding-block: .7rem; margin-block: -.7rem; }
+  .anchor { padding-block: 7px; }
+  .search-close { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem; color: var(--ash); }
+  .search { margin-top: max(1rem, env(safe-area-inset-top, 0px)); }
+}
 @media (max-width: 1180px) {
   .docs { grid-template-columns: 12.5rem minmax(0, 1fr); }
   .docs-toc { display: none; }

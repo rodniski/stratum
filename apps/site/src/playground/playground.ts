@@ -41,6 +41,8 @@ export function createPlayground(scope: Scope, source: string, name: string) {
   input.spellcheck = false;
   input.autocapitalize = "none";
   input.setAttribute("autocomplete", "off");
+  // Sem isso o iOS corrige palavras e troca aspas retas por curvas, e o código deixa de compilar.
+  input.setAttribute("autocorrect", "off");
   input.setAttribute("aria-label", "Edit the .smx source");
   input.value = source;
   input.rows = source.split("\n").length + 1;

@@ -8,7 +8,13 @@ scope.onCleanup(() => clearTimeout(timer));
 
 const pre = document.createElement("pre");
 pre.tabIndex = 0;
-pre.textContent = COMMANDS;
+// Um <wbr> depois de cada "/" (fora de "//"): no celular a URL quebra na barra, não no meio de "rodniski". O <wbr> não
+// tem texto, então quem seleciona e copia leva o comando intacto. No desktop o pre não quebra e ele não faz nada.
+// Cada pedaço é um trecho seguido das suas barras. Sem lookbehind: no Safari anterior ao 16.4 ele é erro de sintaxe e
+// derruba a página inteira.
+const [head = "", ...rest] = COMMANDS.match(/[^/]*\/+|[^/]+/g) ?? [];
+pre.append(head);
+for (const part of rest) pre.append(document.createElement("wbr"), part);
 
 const copy = async () => {
   try {

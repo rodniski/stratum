@@ -75,8 +75,11 @@ export function createDescent(scope: Scope, kernel: Signal<ZigKernel | null>): D
   const canvas = document.createElement("canvas");
   canvas.className = "core-canvas";
   canvas.setAttribute("aria-hidden", "true");
-  const paint = createPainter(scope, canvas);
+  let paint = createPainter(scope, canvas);
   if (!paint) canvas.hidden = true;
+  // `no-core` tira do CSS o que só existia pra mostrar o núcleo: a janela entre as camadas e a superfície de arrasto.
+  document.documentElement.classList.toggle("no-core", !paint);
+  scope.onCleanup(() => document.documentElement.classList.remove("no-core"));
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0;
@@ -92,13 +95,20 @@ export function createDescent(scope: Scope, kernel: Signal<ZigKernel | null>): D
   let wantDim = 0;
   let drawn = "";
 
+  // Roda em todo resize e quando o body muda de altura. O buffer só é realocado quando o tamanho muda, porque atribuir
+  // width ou height limpa o quadro e o núcleo piscaria. O quadro é sempre redesenhado: a pose depende do tamanho em px
+  // CSS e do DPR, e o zoom do navegador muda os dois sem mudar o buffer. As marcas também: as seções mudam de lugar.
   const measure = () => {
     width = document.documentElement.clientWidth;
     // `lvh` do CSS: a barra do navegador no celular não pode redimensionar o canvas no meio do scroll.
     height = canvas.clientHeight || innerHeight;
     dpr = Math.min(devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    const w = Math.round(width * dpr);
+    const h = Math.round(height * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
     drawn = "";
     const narrow = width <= 860;
     marks = [0];
@@ -146,6 +156,16 @@ export function createDescent(scope: Scope, kernel: Signal<ZigKernel | null>): D
       unit: lerp(hero.unit, stage.unit, t),
     };
   };
+
+  // O celular pode derrubar o contexto com a aba em segundo plano. preventDefault pede a volta; ao voltar, o programa é
+  // refeito e o próximo quadro redesenha.
+  scope.listen(canvas, "webglcontextlost", (e) => e.preventDefault());
+  scope.listen(canvas, "webglcontextrestored", () => {
+    paint = createPainter(scope, canvas);
+    canvas.hidden = !paint;
+    drawn = "";
+    document.documentElement.classList.toggle("no-core", !paint);
+  });
 
   scope.listen(window, "resize", measure);
   const observer = scope.own(new ResizeObserver(measure));
