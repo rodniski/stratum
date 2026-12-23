@@ -1,3 +1,4 @@
+import "./databases.css";
 import { effect, el, type Scope, type Signal, signal } from "@stratum/core";
 
 // Os 32 bancos virando 4 e depois nenhum, no lugar da capa. Cada quadrado é um banco, na fileira do ambiente dele. Os

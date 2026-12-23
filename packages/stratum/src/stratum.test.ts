@@ -81,6 +81,26 @@ view {
     expect(res.code).toContain('"overlay"');
   });
 
+  test("compiles PascalCase subcomponent composition and multi-line imports", () => {
+    const src = `---
+import {
+  signal,
+} from "@stratum/core";
+import Topbar from "./topbar.smx";
+const active = signal(true);
+const go = () => {};
+---
+view {
+  div.shell {
+    Topbar(active=active, onNavigate=go, label="RDNSK")
+  }
+}`;
+    const res = compileSmx(src, "app.smx");
+    expect(res.diagnostics).toEqual([]);
+    expect(res.code).toContain('import Topbar from "./topbar.smx";');
+    expect(res.code).toContain('Topbar(scope, { "active": active, "onNavigate": go, "label": "RDNSK" })');
+  });
+
   test("flags unowned window.addEventListener and requestAnimationFrame", () => {
     const bad = `---
 window.addEventListener("resize", () => {})

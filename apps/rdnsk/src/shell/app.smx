@@ -1,0 +1,74 @@
+---
+import "./shell.css";
+import { createRouter } from "@stratum/core";
+import { createDesignsPlanet } from "../planets/designs/designs";
+import { createMeditationsPlanet } from "../planets/meditations/meditations";
+import { createWritingPlanet } from "../planets/writing/writing";
+import { createHall } from "./hall";
+import NeuralLab from "./neural-lab.smx";
+import { createPlanetOutlet } from "./planet-outlet";
+import SceneTitle from "./scene-title.smx";
+import { HALL_STOPS } from "./stops";
+import Topbar from "./topbar.smx";
+
+const router = createRouter(scope);
+router.interceptLinks();
+
+const canvas = document.createElement("canvas");
+canvas.className = "stratum-canvas";
+canvas.setAttribute("aria-hidden", "true");
+
+const hall = createHall(scope, canvas, router);
+
+const planetOutlet = createPlanetOutlet(scope, router, {
+  designs: createDesignsPlanet,
+  writing: createWritingPlanet,
+  meditations: createMeditationsPlanet,
+});
+
+state labOpen = false
+
+derived currentPath = router.path()
+derived hasSheet = currentPath().startsWith("/works") || currentPath().startsWith("/writing")
+derived currentStopIndex = hall.activeStop()
+derived currentStop = HALL_STOPS[currentStopIndex()] ?? HALL_STOPS[0]
+derived isLanding = currentPath() === "/"
+
+ensure currentStopIndex() >= 0 && currentStopIndex() < HALL_STOPS.length
+ensure hall.neuralStrength() >= 0 && hall.neuralStrength() <= 2.5
+
+scope.listen(window, "keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.toLowerCase() === "n") labOpen.set((v) => !v);
+});
+
+const toggleLab = () => labOpen.set((v) => !v);
+const goStop = (path: string) => (e: Event) => {
+  e.preventDefault();
+  router.navigate(path, { transition: false });
+};
+---
+
+view {
+  div.shell {
+    img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
+    { canvas }
+    div.scrim-top(aria-hidden="true")
+    div.scrim-bottom(aria-hidden="true", data-hidden={hasSheet()})
+
+    Topbar(path=currentPath, onNavigate=goStop)
+    SceneTitle(hidden=hasSheet, isLanding=isLanding, stopIndex=currentStopIndex, stop=currentStop, onNavigate=goStop)
+
+    { planetOutlet }
+
+    NeuralLab(open=labOpen, hall=hall, onClose=toggleLab)
+  }
+}
+
+style {
+  .shell {
+    position: relative;
+    min-height: 100svh;
+    z-index: 2;
+  }
+}

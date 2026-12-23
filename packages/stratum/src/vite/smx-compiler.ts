@@ -314,13 +314,14 @@ function parseView(input: string): ViewNode[] {
 function looksLikeChildBlock(inner: string): boolean {
   const trimmed = inner.trim();
   if (!trimmed) return true;
-  // Child expression `{ ... }`, string literal child `"..."`, or class/id shorthand `.foo` / `#id`
+  // Child expression `{ ... }`, string literal child `"..."`, PascalCase component, or class/id shorthand `.foo` / `#id`
   if (
     trimmed.startsWith("{") ||
     ((trimmed.startsWith('"') || trimmed.startsWith("'")) && trimmed.includes("\n")) ||
     trimmed.startsWith(".") ||
     trimmed.startsWith("#") ||
-    trimmed.startsWith("//")
+    trimmed.startsWith("//") ||
+    /^[A-Z][a-zA-Z0-9]*\s*(\(|\{|$)/.test(trimmed)
   ) {
     return true;
   }
@@ -347,11 +348,22 @@ function transformScript(
   const bodyLines: string[] = [];
   const stateNames = new Set<string>();
 
-  for (const rawLine of script.split("\n")) {
+  const lines = script.split("\n");
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx] ?? "";
     const trimmed = rawLine.trim();
 
     if (trimmed.startsWith("import ")) {
-      imports.push(rawLine);
+      let stmt = rawLine;
+      while (
+        !stmt.includes(" from ") &&
+        !/^import\s+["']/.test(stmt.trim()) &&
+        idx + 1 < lines.length
+      ) {
+        idx++;
+        stmt += `\n${lines[idx] ?? ""}`;
+      }
+      imports.push(stmt);
       continue;
     }
 
@@ -432,6 +444,27 @@ function emitViewNode(
   }
   if (node.kind === "expr") {
     return `() => (${node.code})`;
+  }
+
+  // PascalCase component composition: `Topbar(path=currentPath, active={isHome()})`
+  if (/^[A-Z]/.test(node.tag)) {
+    const compProps: string[] = [];
+    for (const attr of node.attrs) {
+      const key = JSON.stringify(attr.name);
+      if (attr.dynamic && attr.value.includes("(")) {
+        compProps.push(`${key}: () => (${attr.value})`);
+      } else {
+        compProps.push(`${key}: ${attr.value}`);
+      }
+    }
+    if (node.children.length > 0) {
+      const childrenCode = node.children
+        .map((c) => emitViewNode(c, scopeAttr, diagnostics))
+        .join(", ");
+      compProps.push(`children: [${childrenCode}]`);
+    }
+    const arg = compProps.length > 0 ? `{ ${compProps.join(", ")} }` : "{}";
+    return `${node.tag}(scope, ${arg})`;
   }
 
   if (node.tag === "img" && !node.attrs.some((a) => a.name === "alt")) {

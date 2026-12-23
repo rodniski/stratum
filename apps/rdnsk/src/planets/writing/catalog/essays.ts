@@ -1,18 +1,5 @@
-import type { WorkSection } from "./works";
-
-export const TOPICS = ["ux-ui", "laws", "backend", "philosophy"] as const;
-export type Topic = (typeof TOPICS)[number];
-
-export const TOPIC_LABEL: Record<Topic, string> = {
-  "ux-ui": "UX / UI",
-  laws: "Laws",
-  backend: "Backend",
-  philosophy: "Philosophy",
-};
-
-export function isTopic(value: unknown): value is Topic {
-  return typeof value === "string" && (TOPICS as readonly string[]).includes(value);
-}
+import type { ProseSection } from "../../../base/prose";
+import type { Topic } from "./topics";
 
 export interface EssayEntry {
   readonly slug: string;
@@ -22,10 +9,10 @@ export interface EssayEntry {
   readonly topic: Topic;
   readonly demo?: "databases";
   readonly draft?: boolean;
-  readonly sections: readonly WorkSection[];
+  readonly sections: readonly ProseSection[];
 }
 
-export const WRITING: readonly EssayEntry[] = [
+export const ESSAYS: readonly EssayEntry[] = [
   {
     slug: "no-database",
     title: "Thirty-two databases, then none",
@@ -99,11 +86,11 @@ export const WRITING: readonly EssayEntry[] = [
   },
 ];
 
-export function writingBySlug(slug: string): EssayEntry | undefined {
-  return WRITING.find((w) => w.slug === slug);
+export function essayBySlug(slug: string): EssayEntry | undefined {
+  return ESSAYS.find((e) => e.slug === slug);
 }
 
-export function writingIn(topic?: Topic): readonly EssayEntry[] {
-  if (!topic) return WRITING;
-  return WRITING.filter((w) => w.topic === topic);
+export function essaysIn(topic?: Topic): readonly EssayEntry[] {
+  if (!topic) return ESSAYS;
+  return ESSAYS.filter((e) => e.topic === topic);
 }

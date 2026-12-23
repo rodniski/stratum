@@ -1,0 +1,20 @@
+@import "@fontsource/marcellus/400.css";
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+
+:root {
+  --umber: #120e0b;
+  --sepia: #1d1611;
+  --marble: #efe5d3;
+  --marble-dim: rgba(239, 229, 211, 0.72);
+  --marble-faint: rgba(239, 229, 211, 0.42);
+  --gold: #d6ae5e;
+  --gold-line: rgba(214, 174, 94, 0.28);
+
+  --font-display: "Marcellus", Georgia, serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}

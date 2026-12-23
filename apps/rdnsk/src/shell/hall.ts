@@ -10,109 +10,31 @@ import {
   ZigKernel,
 } from "@stratum/core";
 import { createGpuEngine, type GpuEngine } from "@stratum/gpu";
+import { stopIndexForPath } from "./stops";
 
-export interface StopDef {
-  index: number;
-  path: string;
-  numeral: string;
-  name: string;
-  subtitle: string;
-  formation: string;
-  notes: readonly { title: string; meta: string; body: string }[];
+export interface HallTelemetry {
+  readonly backend: string;
+  readonly adapter: string;
+  readonly splatStatus: string;
+  readonly fps: number;
+  readonly wasmKb: string;
+  readonly zigMicros: string;
+  readonly particles: number;
+  readonly neuralSource: string;
+  readonly neuralLoss: string;
+  readonly neuralSteps: number;
+  readonly resources: number;
+  readonly domMutations: number;
+  readonly invariantsOk: boolean;
 }
 
-export const STOPS: readonly StopDef[] = [
-  {
-    index: 0,
-    path: "/",
-    numeral: "0",
-    name: "RDNSK",
-    subtitle: "Guilherme Rodniski · Software Engineer",
-    formation: "The Spring · Stone Hall Open to the Sea",
-    notes: [],
-  },
-  {
-    index: 1,
-    path: "/works",
-    numeral: "I",
-    name: "Designs",
-    subtitle: "Systems, interfaces, and engines built by hand.",
-    formation: "The Atelier · Drafting Table & Models",
-    notes: [
-      {
-        title: "Stratum Engine",
-        meta: "2026 · Zig Wasm + Native WebGPU Splat + .smx",
-        body: "Zero-VDOM UI runtime, deterministic ownership scopes, 16 KB Zig physics kernel, native 1.18M WebGPU Gaussian Splat (living painting resolving into photorealism on approach), and a 3-layer GPU Neural MLP.",
-      },
-      {
-        title: "Vetro",
-        meta: "2026 · C# / Iris Physics",
-        body: "Desktop craft and spring-driven geometry where every interaction preserves momentum.",
-      },
-    ],
-  },
-  {
-    index: 2,
-    path: "/writing",
-    numeral: "II",
-    name: "Writing",
-    subtitle: "Essays on UI craft, systems engineering, and first principles.",
-    formation: "The Library · Double-Height Colonnade",
-    notes: [
-      {
-        title: "Care is a craft, and it shows in the details",
-        meta: "Architecture · WebGPU · Ownership",
-        body: "Replacing Three.js, Spark (3.4 MB), React, GSAP, and Lenis with one deterministic Zig clock, scoped WebGPU buffers, and native HTML.",
-      },
-    ],
-  },
-  {
-    index: 3,
-    path: "/meditations",
-    numeral: "III",
-    name: "Meditations",
-    subtitle: "Dated notes from the workshop.",
-    formation: "The Sea · Leather Armchair by the Waves",
-    notes: [
-      {
-        title: "I · Do not build things just to build them",
-        meta: "2026 · Book I",
-        body: "Every layer exists because removing it would make the work weaker. Everything else is ornament.",
-      },
-    ],
-  },
-];
-
-export function stopIndexForPath(pathname: string): number {
-  if (pathname.startsWith("/works")) return 1;
-  if (pathname.startsWith("/writing")) return 2;
-  if (pathname.startsWith("/meditations")) return 3;
-  return 0;
-}
-
-export interface LiveTelemetry {
-  backend: string;
-  adapter: string;
-  splatStatus: string;
-  fps: number;
-  wasmKb: string;
-  zigMicros: string;
-  particles: number;
-  neuralSource: string;
-  neuralLoss: string;
-  neuralSteps: number;
-  resources: number;
-  domMutations: number;
-  invariantsOk: boolean;
-}
-
-export interface StageController {
+export interface HallController {
   readonly ready: Signal<boolean>;
   readonly activeStop: Signal<number>;
   readonly painterly: Signal<number>;
   readonly neuralStrength: Signal<number>;
   readonly neuralPreset: Signal<NeuralPreset>;
-  readonly telemetry: Signal<LiveTelemetry>;
+  readonly telemetry: Signal<HallTelemetry>;
   setPainterly(val: number): void;
   setPreset(preset: NeuralPreset): void;
   setNeuralStrength(val: number): void;
@@ -121,20 +43,19 @@ export interface StageController {
   exportWeightsFile(): void;
 }
 
-export function createStage(
+export function createHall(
   scope: Scope,
   canvas: HTMLCanvasElement,
   router: Router,
-): StageController {
+): HallController {
   const ready = signal(false);
-  const activeStop = signal(stopIndexForPath(router.path()));
+  const activeStop = signal(stopIndexForPath(router.path.peek()));
   const painterly = signal(0.95);
   const neuralStrength = signal(0.75);
   const neuralPreset = signal<NeuralPreset>("spring");
-
   const neural = new NeuralField("spring");
 
-  const telemetry = signal<LiveTelemetry>({
+  const telemetry = signal<HallTelemetry>({
     backend: "booting...",
     adapter: "initializing",
     splatStatus: "decoding .sog...",
@@ -152,7 +73,7 @@ export function createStage(
 
   let kernel: ZigKernel | null = null;
   let gpu: GpuEngine | null = null;
-  let scrollAccum = stopIndexForPath(router.path());
+  let scrollAccum = stopIndexForPath(router.path.peek());
   let lastWheelAt = 0;
 
   const refreshTelemetry = () => {
@@ -214,13 +135,17 @@ export function createStage(
     { passive: true },
   );
 
-  const onResize = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    kernel?.resize(w, h);
-    gpu?.resize(w, h);
-  };
-  scope.listen(window, "resize", onResize, { passive: true });
+  scope.listen(
+    window,
+    "resize",
+    () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      kernel?.resize(w, h);
+      gpu?.resize(w, h);
+    },
+    { passive: true },
+  );
 
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   const syncMotion = () => kernel?.setReducedMotion(mq.matches);
@@ -233,8 +158,7 @@ export function createStage(
 
     k.init(window.innerWidth, window.innerHeight);
     k.setReducedMotion(mq.matches);
-    const startStop = stopIndexForPath(router.path.peek());
-    k.setStop(startStop, true);
+    k.setStop(stopIndexForPath(router.path.peek()), true);
     kernel = k;
 
     const engine = await createGpuEngine(scope, canvas, k, neural);
@@ -259,7 +183,7 @@ export function createStage(
   };
 
   boot().catch((err) => {
-    console.error("[stratum:stage] Boot failed:", err);
+    console.error("[stratum:hall] Boot failed:", err);
   });
 
   return {

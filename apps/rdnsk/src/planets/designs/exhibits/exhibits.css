@@ -1,11 +1,3 @@
-/* Dedicated styles for interactive work demos in apps/rdnsk (pure CSS, zero Tailwind). */
-
-:root {
-  --work-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --work-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --work-marble-shade: var(--marble-dim, rgba(239, 229, 211, 0.72));
-}
-
 .work-sr-only {
   position: absolute;
   width: 1px;
@@ -18,7 +10,6 @@
   border: 0;
 }
 
-/* Shared bottom caption tab buttons (Folio & Frames) */
 .work-caption-btn {
   min-height: 2.75rem;
   padding: 0;
@@ -32,7 +23,7 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 8px;
-  transition: color 200ms var(--work-ease-out), text-decoration-color 200ms var(--work-ease-out);
+  transition: color 200ms var(--ease-out), text-decoration-color 200ms var(--ease-out);
 }
 
 .work-caption-btn:hover {
@@ -44,7 +35,7 @@
   text-decoration-color: var(--gold);
 }
 
-/* ── Vetro (Iris) ─────────────────────────────────────────────────────────── */
+/* ── Vetro (Iris TV Launcher) ── */
 
 .work-iris {
   margin: 0;
@@ -81,7 +72,7 @@
   object-fit: cover;
   transform: scale(1.05);
   opacity: 1;
-  transition: opacity 500ms var(--work-ease-out);
+  transition: opacity 500ms var(--ease-out);
 }
 
 .work-iris-painting.is-hidden {
@@ -215,7 +206,7 @@
   column-gap: 2rem;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  color: var(--work-marble-shade);
+  color: var(--marble-dim);
 }
 
 .work-iris-controls {
@@ -235,7 +226,7 @@
   border: 0;
   background: transparent;
   color: var(--marble);
-  transition: transform 150ms var(--work-ease-out), color 150ms var(--work-ease-out);
+  transition: transform 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 .work-iris-btn:active {
@@ -270,7 +261,7 @@
   padding: 0 0.25rem;
   font-family: var(--font-sans);
   font-size: 0.6875rem;
-  color: var(--work-marble-shade);
+  color: var(--marble-dim);
   line-height: 1;
 }
 
@@ -301,7 +292,7 @@
   }
 }
 
-/* ── Fólio (Kindle) ───────────────────────────────────────────────────────── */
+/* ── Fólio (Kindle E-Ink) ── */
 
 .work-folio {
   margin: 0;
@@ -372,7 +363,7 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  transition: background-color 150ms var(--work-ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .work-folio-spot:hover {
@@ -392,185 +383,7 @@
   gap: 1.5rem;
 }
 
-/* ── No database (32 -> 4 -> 0) ───────────────────────────────────────────── */
-
-.work-databases {
-  container-type: inline-size;
-  margin: 0;
-  display: grid;
-  width: 100%;
-  row-gap: 2.5rem;
-  background: rgba(18, 14, 11, 0.9);
-  padding: 2.5rem;
-  box-shadow: 0 40px 70px -20px #000;
-}
-
-.work-db-moments {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.work-db-moment-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-
-.work-db-count {
-  display: block;
-  font-family: var(--font-display);
-  font-size: clamp(2.5rem, 12cqw, 5rem);
-  color: rgba(239, 229, 211, 0.3);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  transition: color 200ms var(--work-ease-out);
-}
-
-.work-db-moment-btn:hover .work-db-count {
-  color: rgba(239, 229, 211, 0.6);
-}
-
-.work-db-moment-btn[aria-pressed="true"] .work-db-count {
-  color: var(--marble);
-}
-
-.work-db-date {
-  margin-top: 0.25rem;
-  display: block;
-  border-bottom: 2px solid transparent;
-  padding-bottom: 0.25rem;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  color: var(--work-marble-shade);
-  transition: border-color 200ms var(--work-ease-out);
-}
-
-.work-db-moment-btn[aria-pressed="true"] .work-db-date {
-  border-bottom-color: var(--gold);
-}
-
-.work-db-stage {
-  position: relative;
-  display: grid;
-  align-content: center;
-}
-
-.work-db-envs {
-  grid-column-start: 1;
-  grid-row-start: 1;
-  display: grid;
-  align-content: center;
-  gap: 1.5rem;
-  opacity: 1;
-  transition: opacity 300ms var(--work-ease-out);
-}
-
-.work-db-envs.is-hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.work-db-env-label {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  color: var(--work-marble-shade);
-}
-
-.work-db-track {
-  container-type: inline-size;
-  position: relative;
-  margin-top: 0.5rem;
-  height: min(40px, calc(100cqw / 20));
-}
-
-.work-db-square {
-  --db-step: min(56px, calc(100cqw / 14));
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(var(--db-step) * 0.72);
-  height: calc(var(--db-step) * 0.72);
-  background: var(--marble);
-  opacity: 1;
-  transition:
-    transform 700ms var(--work-ease-in-out),
-    opacity 700ms var(--work-ease-in-out);
-}
-
-.work-db-square.is-gone {
-  opacity: 0;
-}
-
-.work-db-homes {
-  grid-column-start: 1;
-  grid-row-start: 1;
-  margin: 0;
-  display: grid;
-  align-content: center;
-  gap: 1rem;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 300ms var(--work-ease-out);
-}
-
-.work-db-homes.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transition-delay: 200ms;
-}
-
-.work-db-home-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1rem;
-  line-height: 1.375;
-}
-
-.work-db-home-what {
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  color: var(--marble);
-}
-
-.work-db-home-where {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  color: var(--work-marble-shade);
-}
-
-.work-db-arrow {
-  color: var(--gold);
-}
-
-@media (max-width: 639px) {
-  .work-databases {
-    row-gap: 1rem;
-    padding: 1rem;
-  }
-
-  .work-db-envs {
-    gap: 1rem;
-  }
-
-  .work-db-homes {
-    gap: 0.5rem;
-  }
-
-  .work-db-home-what,
-  .work-db-home-where {
-    font-size: 0.8125rem;
-  }
-}
-
-/* ── Frames (M4Labs & RodoApp monitors) ───────────────────────────────────── */
+/* ── Frames (Monitors & Tablets) ── */
 
 .work-frames {
   margin: 0;
@@ -593,7 +406,7 @@
   object-fit: cover;
   object-position: top;
   opacity: 1;
-  transition: opacity 500ms var(--work-ease-out);
+  transition: opacity 500ms var(--ease-out);
 }
 
 .work-frames-img.is-hidden {
@@ -634,7 +447,7 @@
   display: none;
 }
 
-/* ── Anvil (Cyanotype plate) ──────────────────────────────────────────────── */
+/* ── Anvil (Cyanotype Plate) ── */
 
 .work-anvil {
   aspect-ratio: 544 / 656;
@@ -649,10 +462,8 @@
   width: 100%;
   height: 100%;
   transform-origin: 52% 42%;
-  transition: transform 1000ms var(--work-ease-in-out);
+  transition: transform 1000ms var(--ease-in-out);
 }
-
-/* ── Reduced motion ───────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
   .work-iris-rates,
@@ -664,7 +475,6 @@
     animation: none;
   }
 
-  .work-db-square,
   .work-anvil-img,
   .work-frames-img,
   .work-iris-painting {

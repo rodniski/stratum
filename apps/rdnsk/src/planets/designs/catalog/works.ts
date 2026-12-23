@@ -1,4 +1,5 @@
-import type { PlaceId } from "../works/places";
+import type { ProseSection } from "../../../base/prose";
+import type { PlaceId } from "./places";
 
 export type WorkObjectId =
   | "m4labs"
@@ -12,15 +13,6 @@ export type WorkObjectId =
   | "iris"
   | "folio"
   | "anvil";
-
-export type WorkBlock =
-  | { readonly kind: "p"; readonly html: string }
-  | { readonly kind: "ul"; readonly items: readonly string[] };
-
-export interface WorkSection {
-  readonly heading?: string;
-  readonly blocks: readonly WorkBlock[];
-}
 
 export interface WorkEntry {
   readonly slug: string;
@@ -36,7 +28,7 @@ export interface WorkEntry {
   readonly stack: readonly string[];
   readonly link?: string;
   readonly draft?: boolean;
-  readonly sections: readonly WorkSection[];
+  readonly sections: readonly ProseSection[];
 }
 
 export const WORKS: readonly WorkEntry[] = [

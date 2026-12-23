@@ -1,0 +1,81 @@
+---
+import type { Computed } from "@stratum/core";
+
+interface TopbarProps {
+  path: Computed<string>;
+  onNavigate: (path: string) => (e: Event) => void;
+}
+
+const { path, onNavigate } = props as unknown as TopbarProps;
+---
+
+view {
+  header.topbar {
+    a.brand(href="/", @click=onNavigate("/")) {
+      span.mark "RDNSK"
+    }
+
+    nav.nav(aria-label="Primary") {
+      a.nav-link(href="/works", data-active={path().startsWith("/works")}, @click=onNavigate("/works")) "I · Designs"
+      a.nav-link(href="/writing", data-active={path().startsWith("/writing")}, @click=onNavigate("/writing")) "II · Writing"
+      a.nav-link(href="/meditations", data-active={path().startsWith("/meditations")}, @click=onNavigate("/meditations")) "III · Meditations"
+    }
+  }
+}
+
+style {
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.45rem 5%;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: baseline;
+  }
+
+  .mark {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    letter-spacing: 0.24em;
+    color: var(--marble);
+  }
+
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.75rem;
+  }
+
+  .nav-link {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    letter-spacing: 0.08em;
+    color: var(--marble-dim);
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid transparent;
+    transition: color 220ms ease, border-color 220ms ease;
+  }
+
+  .nav-link:hover,
+  .nav-link[data-active] {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+
+  @media (max-width: 900px) {
+    .topbar {
+      padding: 1rem 1.25rem;
+    }
+    .nav {
+      gap: 1rem;
+    }
+  }
+}
