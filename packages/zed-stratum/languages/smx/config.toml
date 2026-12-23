@@ -1,0 +1,15 @@
+name = "SMX"
+grammar = "smx"
+path_suffixes = ["smx"]
+line_comments = ["// "]
+tab_size = 2
+autoclose_before = ";:.,=}])>"
+brackets = [
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "[", end = "]", close = true, newline = true },
+  { start = "(", end = ")", close = true, newline = true },
+  { start = "\"", end = "\"", close = true, newline = false },
+  { start = "'", end = "'", close = true, newline = false },
+  { start = "`", end = "`", close = true, newline = false },
+]
+word_characters = ["-", "$"]

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://zed.dev/schema/icon_themes/v0.3.0.json",
+  "name": "Stratum",
+  "author": "Guilherme Rodniski",
+  "themes": [
+    {
+      "name": "Stratum",
+      "appearance": "dark",
+      "file_suffixes": { "smx": "smx" },
+      "file_icons": { "smx": { "path": "./icons/smx.svg" } }
+    }
+  ]
+}

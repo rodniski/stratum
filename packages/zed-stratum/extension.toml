@@ -1,0 +1,12 @@
+id = "stratum"
+name = "Stratum"
+description = "Cores pra .smx, tema e ícone do framework Stratum."
+version = "0.1.0"
+schema_version = 1
+authors = ["Guilherme Rodniski"]
+repository = "https://github.com/rodniski/stratum"
+
+[grammars.smx]
+repository = "file:///C:/Users/grcor/Documents/GitHub/stratum"
+rev = "2b2d63bbcc0bf02ad4864910f2ef721f80bf0c78"
+path = "packages/zed-stratum/grammar"
