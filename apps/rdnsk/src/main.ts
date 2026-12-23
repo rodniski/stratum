@@ -1,7 +1,7 @@
-import "./base/styles/tokens.css";
-import "./base/styles/reset.css";
+import "./ui/styles/tokens.css";
+import "./ui/styles/global.css";
 import { mount, Scope } from "@stratum/core";
-import App from "./shell/app.smx";
+import App from "./ui/layout/app.smx";
 
 const root = document.getElementById("root");
 if (!root) {

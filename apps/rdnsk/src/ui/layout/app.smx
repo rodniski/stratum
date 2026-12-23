@@ -1,0 +1,74 @@
+---
+import "./app.css";
+import { createRouter } from "@stratum/core";
+import { createHall } from "../../engine/hall-controller";
+import { HALL_STOPS } from "../../engine/stops";
+import { createMeditationsPage } from "../../pages/meditations/meditations-page";
+import { createWorksPage } from "../../pages/works/works-page";
+import { createWritingPage } from "../../pages/writing/writing-page";
+import EngineDrawer from "./engine-drawer.smx";
+import HeroTitle from "./hero-title.smx";
+import { createRouteOutlet } from "./route-outlet";
+import Topbar from "./topbar.smx";
+
+const router = createRouter(scope);
+router.interceptLinks();
+
+const canvas = document.createElement("canvas");
+canvas.className = "stratum-canvas";
+canvas.setAttribute("aria-hidden", "true");
+
+const hall = createHall(scope, canvas, router);
+
+const routeOutlet = createRouteOutlet(scope, router, {
+  works: createWorksPage,
+  writing: createWritingPage,
+  meditations: createMeditationsPage,
+});
+
+state labOpen = false
+
+derived currentPath = router.path()
+derived hasSheet = currentPath().startsWith("/works") || currentPath().startsWith("/writing")
+derived currentStopIndex = hall.activeStop()
+derived currentStop = HALL_STOPS[currentStopIndex()] ?? HALL_STOPS[0]
+derived isLanding = currentPath() === "/"
+
+ensure currentStopIndex() >= 0 && currentStopIndex() < HALL_STOPS.length
+ensure hall.neuralStrength() >= 0 && hall.neuralStrength() <= 2.5
+
+scope.listen(window, "keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.toLowerCase() === "n") labOpen.set((v) => !v);
+});
+
+const toggleLab = () => labOpen.set((v) => !v);
+const goStop = (path: string) => (e: Event) => {
+  e.preventDefault();
+  router.navigate(path, { transition: false });
+};
+---
+
+view {
+  div.shell {
+    img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
+    { canvas }
+    div.scrim-top(aria-hidden="true")
+    div.scrim-bottom(aria-hidden="true", data-hidden={hasSheet()})
+
+    Topbar(path=currentPath, onNavigate=goStop)
+    HeroTitle(hidden=hasSheet, isLanding=isLanding, stopIndex=currentStopIndex, stop=currentStop, onNavigate=goStop)
+
+    { routeOutlet }
+
+    EngineDrawer(open=labOpen, hall=hall, onClose=toggleLab)
+  }
+}
+
+style {
+  .shell {
+    position: relative;
+    min-height: 100svh;
+    z-index: 2;
+  }
+}
