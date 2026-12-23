@@ -1,0 +1,36 @@
+.neural-drawer > .neural-source {
+  margin: 0.7rem 0 0;
+}
+.neural-drawer .m-val {
+  font-variant-numeric: tabular-nums;
+}
+.neural-drawer .lab-note {
+  display: none;
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0.65rem;
+  background: rgba(214, 174, 94, 0.12);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.neural-drawer .lab-note[data-visible] {
+  display: block;
+}
+.lab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--gold-line);
+}
+.lab-controls .slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  color: var(--marble-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lab-controls input {
+  width: 100%;
+  accent-color: var(--gold);
+}

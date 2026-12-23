@@ -6,4 +6,5 @@ zig-out/
 .DS_Store
 .renders/
 apps/*/public/stratum-kernel.wasm
+apps/rdnsk-*/src/assets/*.wasm
 apps/rdnsk/public/works/*/private/

@@ -16,13 +16,17 @@
       "@stratum/core": ["./packages/stratum/src/index.ts"],
       "@stratum/core/compiler": ["./packages/stratum/src/vite/smx-compiler.ts"],
       "@stratum/core/*": ["./packages/stratum/src/*"],
-      "@stratum/gpu": ["./packages/stratum/src/gpu/engine.ts"]
+      "@stratum/gpu": ["./packages/stratum/src/gpu/engine.ts"],
+      "@stratum/cpu-lab": ["./packages/cpu-lab/src/index.ts"],
+      "@rdnsk/*": ["./apps/rdnsk/src/*"]
     }
   },
   "include": [
     "packages/stratum/src/**/*.ts",
     "apps/rdnsk/src/**/*.ts",
     "apps/rdnsk/src/**/*.d.ts",
+    "packages/cpu-lab/**/*.ts",
+    "apps/rdnsk-*/**/*.ts",
     "apps/site/src/**/*.ts",
     "scripts/**/*.ts"
   ]

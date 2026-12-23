@@ -1,0 +1,76 @@
+---
+// A copy of apps/rdnsk/src/ui/layout/app.smx: same pieces, with another stage (createLabStage) and another [N] drawer.
+import "@rdnsk/ui/layout/app.css";
+import { createRouter } from "@stratum/core";
+import { HALL_STOPS } from "@rdnsk/engine/stops";
+import { createMeditationsPage } from "@rdnsk/pages/meditations/meditations-page";
+import { createWorksPage } from "@rdnsk/pages/works/works-page";
+import { createWritingPage } from "@rdnsk/pages/writing/writing-page";
+import CpuLab from "./cpu-lab.smx";
+import { createLabStage } from "./stage";
+import type { LabStrategy } from "./types";
+import HeroTitle from "@rdnsk/ui/layout/hero-title.smx";
+import { createRouteOutlet } from "@rdnsk/ui/layout/route-outlet";
+import Topbar from "@rdnsk/ui/layout/topbar.smx";
+
+const router = createRouter(scope);
+router.interceptLinks();
+
+const canvas = document.createElement("canvas");
+canvas.className = "stratum-canvas";
+canvas.setAttribute("aria-hidden", "true");
+
+const strategy = props.strategy as LabStrategy;
+const hall = createLabStage(scope, canvas, router, strategy);
+
+const routeOutlet = createRouteOutlet(scope, router, {
+  works: createWorksPage,
+  writing: createWritingPage,
+  meditations: createMeditationsPage,
+});
+
+state labOpen = false
+
+derived currentPath = router.path()
+derived hasSheet = currentPath().startsWith("/works") || currentPath().startsWith("/writing")
+derived currentStopIndex = hall.activeStop()
+derived currentStop = HALL_STOPS[currentStopIndex()] ?? HALL_STOPS[0]
+derived isLanding = currentPath() === "/"
+
+ensure currentStopIndex() >= 0 && currentStopIndex() < HALL_STOPS.length
+
+scope.listen(window, "keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.toLowerCase() === "n") labOpen.set((v) => !v);
+});
+
+const toggleLab = () => labOpen.set((v) => !v);
+const goStop = (path: string) => (e: Event) => {
+  e.preventDefault();
+  router.navigate(path, { transition: false });
+};
+---
+
+view {
+  div.shell {
+    img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
+    { canvas }
+    div.scrim-top(aria-hidden="true")
+    div.scrim-bottom(aria-hidden="true", data-hidden={hasSheet()})
+
+    Topbar(path=currentPath, onNavigate=goStop)
+    HeroTitle(hidden=hasSheet, isLanding=isLanding, stopIndex=currentStopIndex, stop=currentStop, onNavigate=goStop)
+
+    { routeOutlet }
+
+    CpuLab(open=labOpen, strategy=strategy, stage=hall, onClose=toggleLab)
+  }
+}
+
+style {
+  .shell {
+    position: relative;
+    min-height: 100svh;
+    z-index: 2;
+  }
+}
