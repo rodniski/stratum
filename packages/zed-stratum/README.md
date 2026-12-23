@@ -18,11 +18,8 @@ O Zed lê a gramática do commit indicado em `rev`, no `extension.toml`, e ignor
 1. Edite `grammar/grammar.js` ou `grammar/src/scanner.c`.
 2. Dentro de `grammar`, rode `bunx tree-sitter-cli@0.27.3 generate --abi 14`.
 3. Rode `bunx tree-sitter-cli@0.27.3 test`. No Windows sem Visual Studio, defina `CC=gcc` antes.
-4. Commite a gramática.
+4. Commite a gramática e dê push: o Zed busca do GitHub.
 5. Copie o hash desse commit pra `rev` e commite o `extension.toml`.
 6. Na página de extensões do Zed, clique em Rebuild.
 
 Mudança em `languages`, `themes` ou `icons` só precisa do Rebuild.
-
-O `repository` do `extension.toml` é um caminho desta máquina, porque o Stratum ainda não tem remote. Quando tiver,
-troque pela URL do GitHub.

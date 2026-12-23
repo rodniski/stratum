@@ -7,6 +7,6 @@ authors = ["Guilherme Rodniski"]
 repository = "https://github.com/rodniski/stratum"
 
 [grammars.smx]
-repository = "file:///C:/Users/grcor/Documents/GitHub/stratum"
-rev = "2b2d63bbcc0bf02ad4864910f2ef721f80bf0c78"
+repository = "https://github.com/rodniski/stratum"
+rev = "2042d22ec3f171bb094eb364382d1d872ca8b661"
 path = "packages/zed-stratum/grammar"
