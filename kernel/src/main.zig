@@ -86,7 +86,7 @@ const EngineState = struct {
     ptr_y: sp.Spring = sp.Spring.init(0.0, 75.0, 17.5),
     prev_world: m.Vec3 = m.Vec3.init(0, 0, -4),
 
-    // User-addressable spring channels for .rdnk components
+    // User-addressable spring channels for .smx components
     springs: [MAX_SPRINGS]sp.Spring = @splat(sp.Spring.init(0.0, 160.0, 24.0)),
 
     uniforms: FrameUniforms = std.mem.zeroes(FrameUniforms),

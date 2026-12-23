@@ -1,12 +1,17 @@
+import type { PlaceId } from "../works/places";
+
 export type WorkObjectId =
   | "m4labs"
-  | "databases"
+  | "nodal"
+  | "consultation"
+  | "salina"
+  | "tino"
+  | "control-room"
+  | "interlock"
   | "rodoapp"
   | "iris"
   | "folio"
   | "anvil";
-
-export type WorkGroup = "work" | "home";
 
 export type WorkBlock =
   | { readonly kind: "p"; readonly html: string }
@@ -23,7 +28,9 @@ export interface WorkEntry {
   readonly year: number;
   readonly order: number;
   readonly line: string;
-  readonly group: WorkGroup;
+  readonly place: PlaceId;
+  readonly partOf?: string;
+  readonly audience?: string;
   readonly object: WorkObjectId;
   readonly role: string;
   readonly stack: readonly string[];
@@ -38,8 +45,8 @@ export const WORKS: readonly WorkEntry[] = [
     title: "M4Labs",
     year: 2025,
     order: 1,
-    line: "The web app of an oncology clinic network",
-    group: "work",
+    line: "One platform, a product for each person in the clinic",
+    place: "med4u",
     object: "m4labs",
     role: "Design and code, on a small team",
     stack: ["Go", "TypeScript", "React", "TanStack", "Protobuf", "Kotlin", "Swift"],
@@ -49,11 +56,20 @@ export const WORKS: readonly WorkEntry[] = [
         blocks: [
           {
             kind: "p",
-            html: "I'm a software engineer at <strong>Grupo Med4U</strong>, which runs oncology clinics in Brazil. I design and build M4Labs, the web app that doctors and clinic staff open every day, in React with TanStack Start, Router and Query. The dashboard shown here is one screen of it. Every name and number in it is fictional.",
+            html: "I'm a software engineer at <strong>Grupo Med4U</strong>, which runs oncology clinics in Brazil. M4Labs is its platform. You sign in once and land on a hub, and each door opens a product made for one kind of person. Every name and number on these screens is fictional.",
+          },
+        ],
+      },
+      {
+        heading: "A door for each person",
+        blocks: [
+          {
+            kind: "p",
+            html: '<a href="/works/nodal">Nodal</a> is for doctors, on the web, iOS and Android. During the visit it becomes the <a href="/works/consultation">consultation</a>. <a href="/works/tino">Tino</a> is for the back office. The <a href="/works/control-room">control room</a> is for IT. TVs show the nursing and pharmacy teams who is waiting. <a href="/works/salina">Salina</a>, a tablet app for chemotherapy nurses, is about to launch.',
           },
           {
             kind: "p",
-            html: "I also built the native iOS and Android apps for doctors, and Salina, a tablet app for chemotherapy nurses in the infusion room, in Kotlin and Jetpack Compose. Salina is about to launch.",
+            html: 'They look like one family because they share <a href="/works/interlock">Interlock</a>, the design system.',
           },
         ],
       },
@@ -62,25 +78,7 @@ export const WORKS: readonly WorkEntry[] = [
         blocks: [
           {
             kind: "p",
-            html: "The first image is the 2025 version, by another developer, from before I took over the screen. The next five are mine. They passed through Next.js, SvelteKit and React, and through three visual systems in five months: stone and bronze in June, almost no color in September, and Interlock in October.",
-          },
-        ],
-      },
-      {
-        heading: "Interlock",
-        blocks: [
-          {
-            kind: "p",
-            html: "Nothing has a border, a divider or a shadow. Tone and space separate one piece from the next, and whatever opens grows from where you clicked. A slow machine gets a light version, chosen by its frame rate.",
-          },
-        ],
-      },
-      {
-        heading: "Tino, the back office",
-        blocks: [
-          {
-            kind: "p",
-            html: "Eleven areas of the clinics' back office sit on one wheel, from finance to nursing.",
+            html: "The first image is the 2025 version of the doctor's dashboard, by another developer, from before I took over the screen. The next five are mine. They passed through Next.js, SvelteKit and React, and through three visual systems in five months: stone and bronze in June, almost no color in September, and Interlock in October.",
           },
         ],
       },
@@ -98,15 +96,6 @@ export const WORKS: readonly WorkEntry[] = [
         ],
       },
       {
-        heading: "A summary that shows its sources",
-        blocks: [
-          {
-            kind: "p",
-            html: "The AI patient summary checks every quoted source against the original clinical note, and drops any quote the server can't find.",
-          },
-        ],
-      },
-      {
         heading: "From 1.6 s to 8 ms",
         blocks: [
           {
@@ -118,74 +107,315 @@ export const WORKS: readonly WorkEntry[] = [
     ],
   },
   {
-    slug: "no-database",
-    title: "No database",
+    slug: "nodal",
+    title: "Nodal",
     year: 2026,
     order: 2,
-    line: "From 32 databases to none",
-    group: "work",
-    object: "databases",
-    role: "Migration design and code",
-    stack: ["Go", "gRPC", "PostgreSQL", "Oracle", "Google Cloud", "Terraform"],
+    line: "The doctor's day, patients, billing and career",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "doctors",
+    object: "nodal",
+    role: "Design and code",
+    stack: ["React", "TypeScript", "TanStack", "Swift", "Kotlin", "Go"],
     draft: true,
     sections: [
       {
         blocks: [
           {
             kind: "p",
-            html: "The clinical platform at Grupo Med4U had 32 Postgres databases across three environments. Every service was born with its own, and some databases outlived their service. Inside them were copies, logs, empty tables and state that lived for minutes.",
-          },
-          {
-            kind: "p",
-            html: 'One queue was hiding a failure. The screen said "pending" and nothing was being written.',
+            html: "Nodal is where a doctor starts the day. It runs on the web, and as native apps for iOS and Android. Every name and number here is fictional.",
           },
         ],
       },
       {
-        heading: "Every piece of data already had an owner",
+        heading: "The day is an arc",
         blocks: [
           {
             kind: "p",
-            html: "I gave each kind of data to something that already existed. The hospital system took sign-in, careers and clinical decisions. The rest went to Google Cloud, to the browser or to a managed service.",
-          },
-          {
-            kind: "p",
-            html: "I went to four before going to zero: first put everything in one place, then decide where each part belongs.",
+            html: "The next patient sits in the middle, with the time left until the visit. The hours run around it, and each visit is a cluster of dots as long as the visit itself.",
           },
         ],
       },
       {
-        heading: "An error now beats a queue later",
+        heading: "Billing and career",
         blocks: [
           {
             kind: "p",
-            html: "If the hospital system is down, the doctor finds out on the spot and tries again. The price is that we depend more on that system.",
+            html: "Billing shows where the month came from, and compares it with the year. The career page draws each level as a step, and says how many points are missing for the next one.",
           },
         ],
       },
       {
-        heading: "Finished work I threw away",
+        heading: "Two apps, no shared code",
         blocks: [
           {
             kind: "p",
-            html: "A control table and a ported notification service were ready, and I dropped both before they went live. They brought back the weight I was trying to remove. Some of the databases I deleted were my own.",
+            html: "The first app shared its code between iOS and Android, and the same rule lived in two places. I moved the rules to the server, rewrote iOS in Swift and wrote Android in Kotlin. What is left on the phone is thin, and the Protobuf contract generates both clients.",
           },
         ],
       },
       {
-        heading: "What changed",
+        heading: "A summary that shows its sources",
         blocks: [
           {
-            kind: "ul",
-            items: [
-              "32 databases to 4 between September 23 and 30, and none by October 8, 2026.",
-              "Average production connections went from 19 to 4 in the first week.",
-              "About 40,000 fewer reads a day, from queues that were almost always empty.",
-            ],
+            kind: "p",
+            html: "The AI patient summary checks every quoted source against the original clinical note, and drops any quote the server can't find.",
           },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "consultation",
+    title: "Consultation",
+    year: 2026,
+    order: 3,
+    line: "It listens, fills in the record, and asks when in doubt",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "doctors, during the visit",
+    object: "consultation",
+    role: "Design and code",
+    stack: ["React", "TypeScript", "Go", "Gemini", "Google Speech-to-Text"],
+    draft: true,
+    sections: [
+      {
+        blocks: [
           {
             kind: "p",
-            html: "In December a colleague created a service with its own database, for data that had no other owner.",
+            html: "The screen a doctor uses during a visit, in person or by video. It ends with everything written to the patient's record. The patient here is fictional.",
+          },
+        ],
+      },
+      {
+        heading: "Speech fills in little, on purpose",
+        blocks: [
+          {
+            kind: "p",
+            html: "Allergies and family history go in on their own only when confidence is high and the doctor hasn't touched the field. Weight, the return date and the text of the note stay as suggestions.",
+          },
+        ],
+      },
+      {
+        heading: "A contradiction becomes a question",
+        blocks: [
+          {
+            kind: "p",
+            html: "The record says the patient has no allergies. The patient says a drug once left marks on the skin. The system doesn't choose. It shows both and asks.",
+          },
+        ],
+      },
+      {
+        heading: 'Empty is not "no"',
+        blocks: [
+          {
+            kind: "p",
+            html: 'The screen separates "the patient denies it" from "nobody asked".',
+          },
+        ],
+      },
+      {
+        heading: "An error you can see",
+        blocks: [
+          {
+            kind: "p",
+            html: "The first version put each visit in a queue, and the queue could hide a failure. I replaced it with a single write that answers on the spot.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "salina",
+    title: "Salina",
+    year: 2026,
+    order: 4,
+    line: "The infusion room on a tablet, and a check before every bag",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "chemotherapy nurses",
+    object: "salina",
+    role: "Design and code",
+    stack: ["Kotlin", "Jetpack Compose", "Go", "gRPC"],
+    draft: true,
+    sections: [
+      {
+        blocks: [
+          {
+            kind: "p",
+            html: "Salina is an Android tablet app for the room where chemotherapy is given. It is about to launch. The patients here are fictional, and every dose reads 100 mg so it can't pass for a prescription. Another engineer wrote the first version of the service it reads from.",
+          },
+        ],
+      },
+      {
+        heading: "The room as a floor plan",
+        blocks: [
+          {
+            kind: "p",
+            html: "Every box, chair and bed has its place on the screen, with who is in it and how long is left. A patient appears once. My first drawing had one card per appointment, and real data showed the same person in two places.",
+          },
+        ],
+      },
+      {
+        heading: "The wrong bag stops here",
+        blocks: [
+          {
+            kind: "p",
+            html: "The nurse checks the wristband and the bag together, one bag at a time. If the bag belongs to someone else, the tablet marks it and says why. The server checks the patient and the sequence again.",
+          },
+        ],
+      },
+      {
+        heading: "The day on a ruler",
+        blocks: [
+          {
+            kind: "p",
+            html: "The patient's day runs from arrival to the expected end, with a lane for each dose.",
+          },
+        ],
+      },
+      {
+        heading: "It never guesses an order",
+        blocks: [
+          {
+            kind: "p",
+            html: "When the hospital system doesn't say which drug comes first, Salina doesn't number them. On a chemotherapy sheet, a made-up number would be read as an instruction.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "tino",
+    title: "Tino",
+    year: 2026,
+    order: 5,
+    line: "Eleven areas of the back office on one wheel",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "the back office",
+    object: "tino",
+    role: "Design and code",
+    stack: ["React", "TypeScript", "Go"],
+    draft: true,
+    sections: [
+      {
+        blocks: [
+          {
+            kind: "p",
+            html: "Tino gathers the back office of the clinics: finance, claims, purchasing, supplies, phones, the archive, nursing, notices, careers, partners and HR.",
+          },
+        ],
+      },
+      {
+        heading: "Every petal is a door",
+        blocks: [
+          {
+            kind: "p",
+            html: "Point at an area and its petal lights up. The icons are drawn as stained glass, with black lead between the pieces.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "control-room",
+    title: "Control room",
+    year: 2026,
+    order: 6,
+    line: "What is up, what is down and who is signing in",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "IT",
+    object: "control-room",
+    role: "Design and code",
+    stack: ["React", "TypeScript", "Go", "Google Cloud"],
+    draft: true,
+    sections: [
+      {
+        blocks: [
+          {
+            kind: "p",
+            html: "The part of M4Labs where the IT team watches the platform run. The map is a circuit board, with a chip for each service. Names and numbers here are fictional. The first health probe was a colleague's work.",
+          },
+        ],
+      },
+      {
+        heading: "The watcher stays up",
+        blocks: [
+          {
+            kind: "p",
+            html: "When something it watches stops, the control room keeps answering and says what stopped. If it went down too, the screen would be empty at the worst moment.",
+          },
+        ],
+      },
+      {
+        heading: "Who is signing in",
+        blocks: [
+          {
+            kind: "p",
+            html: "The access panel is made to live on a TV and refresh on its own. Failed sign-ins get one line each, with the reason.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "interlock",
+    title: "Interlock",
+    year: 2026,
+    order: 7,
+    line: "The design system under all of it",
+    place: "med4u",
+    partOf: "m4labs",
+    audience: "the people who build it",
+    object: "interlock",
+    role: "Design and code",
+    stack: ["React", "TypeScript", "Tailwind CSS", "Motion", "GSAP"],
+    draft: true,
+    sections: [
+      {
+        blocks: [
+          {
+            kind: "p",
+            html: "Interlock is the third visual system I made for M4Labs in five months, and the one that stayed. The pieces fit into each other, and the name comes from that.",
+          },
+        ],
+      },
+      {
+        heading: "No borders",
+        blocks: [
+          {
+            kind: "p",
+            html: "Nothing has a border, a divider or a shadow. Tone and space separate one piece from the next, and whatever opens grows from where you clicked.",
+          },
+        ],
+      },
+      {
+        heading: "Color that means something",
+        blocks: [
+          {
+            kind: "p",
+            html: "The base is warm stone in the light theme and coal in the dark one. Color marks an area or a state, and nothing else.",
+          },
+        ],
+      },
+      {
+        heading: "Icons that act out the verb",
+        blocks: [
+          {
+            kind: "p",
+            html: "Each icon is drawn by hand and has one gesture, tied to what it does. Nothing moves in a loop on its own.",
+          },
+        ],
+      },
+      {
+        heading: "A light version for slow machines",
+        blocks: [
+          {
+            kind: "p",
+            html: "The system reads the frame rate, and a slow machine gets less.",
           },
         ],
       },
@@ -195,9 +425,9 @@ export const WORKS: readonly WorkEntry[] = [
     slug: "rodoapp",
     title: "RodoApp",
     year: 2025,
-    order: 3,
+    order: 8,
     line: "Invoice entry for a road trailer company",
-    group: "work",
+    place: "rodoparana",
     object: "rodoapp",
     role: "Design and code, with another developer",
     stack: ["Next.js", "React", "TypeScript", "Go", "SQL Server", "TanStack Query"],
@@ -235,9 +465,9 @@ export const WORKS: readonly WorkEntry[] = [
     slug: "vetro",
     title: "Vetro",
     year: 2026,
-    order: 4,
+    order: 9,
     line: "A launcher for my TV",
-    group: "home",
+    place: "own",
     object: "iris",
     role: "Launcher design and code, on a fork",
     stack: ["C#", "EFL", "Tizen"],
@@ -276,9 +506,9 @@ export const WORKS: readonly WorkEntry[] = [
     slug: "folio",
     title: "Fólio",
     year: 2026,
-    order: 5,
+    order: 10,
     line: "A reading interface for my Kindle",
-    group: "home",
+    place: "own",
     object: "folio",
     role: "Design and code",
     stack: ["Lua", "KOReader", "Kotlin", "Jetpack Compose"],
@@ -329,9 +559,9 @@ export const WORKS: readonly WorkEntry[] = [
     slug: "anvil",
     title: "Anvil",
     year: 2026,
-    order: 6,
+    order: 11,
     line: "One window for every build",
-    group: "home",
+    place: "own",
     object: "anvil",
     role: "Design and code",
     stack: ["Swift", "SwiftUI", "Metal"],

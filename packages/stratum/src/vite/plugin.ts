@@ -1,5 +1,5 @@
 import { type Plugin, transformWithEsbuild } from "vite";
-import { compileRdnk } from "./rdnk-compiler";
+import { compileSmx } from "./smx-compiler";
 
 export interface StratumPluginOptions {
   /** Treat Rattle-inspired ownership lint errors as hard build failures (default true). */
@@ -8,8 +8,8 @@ export interface StratumPluginOptions {
 
 /**
  * Vite plugin for Stratum:
- *   - Compiles `.rdnk` single-file components directly into zero-VDOM JavaScript
- *   - Supports full TypeScript syntax inside `.rdnk` frontmatter via esbuild
+ *   - Compiles `.smx` single-file components directly into zero-VDOM JavaScript
+ *   - Supports full TypeScript syntax inside `.smx` frontmatter via esbuild
  *   - Supports `.wgsl` shader imports as raw strings
  *   - Enforces ownership/accessibility contracts at transform time
  */
@@ -30,18 +30,18 @@ export function stratumPlugin(options: StratumPluginOptions = {}): Plugin {
         };
       }
 
-      if (!cleanId.endsWith(".rdnk")) return null;
+      if (!cleanId.endsWith(".smx")) return null;
 
-      const result = compileRdnk(code, cleanId);
+      const result = compileSmx(code, cleanId);
       for (const diag of result.diagnostics) {
         if (diag.severity === "error") {
           if (strict) {
-            this.error(`[stratum:.rdnk] ${cleanId}: ${diag.message}`);
+            this.error(`[stratum:.smx] ${cleanId}: ${diag.message}`);
           } else {
-            this.warn(`[stratum:.rdnk] ${cleanId}: ${diag.message}`);
+            this.warn(`[stratum:.smx] ${cleanId}: ${diag.message}`);
           }
         } else {
-          this.warn(`[stratum:.rdnk] ${cleanId}: ${diag.message}`);
+          this.warn(`[stratum:.smx] ${cleanId}: ${diag.message}`);
         }
       }
 

@@ -1,6 +1,6 @@
 import "./styles.css";
 import { mount, Scope } from "@stratum/core";
-import App from "./app.rdnk";
+import App from "./app.smx";
 
 const root = document.getElementById("root");
 if (!root) {

@@ -3,7 +3,7 @@ import { NeuralField } from "./neural/mlp";
 import { encodeSafetensors, parseSafetensors } from "./neural/safetensors";
 import { computed, ensure, signal } from "./reactivity";
 import { Scope, ScopeDisposedError } from "./scope";
-import { compileRdnk } from "./vite/rdnk-compiler";
+import { compileSmx } from "./vite/smx-compiler";
 
 describe("Stratum Scope Ownership", () => {
   test("disposes resources in strict LIFO order and blocks use-after-dispose", () => {
@@ -36,8 +36,8 @@ describe("Stratum Reactivity & Contracts", () => {
   });
 });
 
-describe("Stratum .rdnk Compiler", () => {
-  test("compiles .rdnk view, state, derived, ensure and scoped style", () => {
+describe("Stratum .smx Compiler", () => {
+  test("compiles .smx view, state, derived, ensure and scoped style", () => {
     const source = `---
 state count = 0
 derived label = \`Stop \${count()}\`
@@ -55,14 +55,14 @@ style {
   .title { color: gold; }
 }
 `;
-    const res = compileRdnk(source, "hero.rdnk");
+    const res = compileSmx(source, "hero.smx");
     expect(res.diagnostics).toEqual([]);
     expect(res.code).toContain("const count = __signal(0);");
     expect(res.code).toContain("__computed(scope");
     expect(res.code).toContain("__ensure(scope");
     expect(res.code).toContain('__el(scope, "section"');
     expect(res.code).toContain('__el(scope, "h1"');
-    expect(res.code).toContain("data-rdnk-");
+    expect(res.code).toContain("data-smx-");
   });
 
   test("compiles mixed { node } expressions alongside sibling elements", () => {
@@ -75,7 +75,7 @@ view {
     div.overlay "ok"
   }
 }`;
-    const res = compileRdnk(src, "shell.rdnk");
+    const res = compileSmx(src, "shell.smx");
     expect(res.diagnostics).toEqual([]);
     expect(res.code).toContain("() => (canvas)");
     expect(res.code).toContain('"overlay"');
@@ -87,7 +87,7 @@ window.addEventListener("resize", () => {})
 requestAnimationFrame(() => {})
 ---
 view { div "bad" }`;
-    const res = compileRdnk(bad, "bad.rdnk");
+    const res = compileSmx(bad, "bad.smx");
     expect(res.diagnostics.filter((d) => d.severity === "error").length).toBe(2);
   });
 });

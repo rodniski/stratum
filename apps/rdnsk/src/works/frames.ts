@@ -2,9 +2,15 @@ import { effect, el, type Scope, type Signal, signal } from "@stratum/core";
 
 // Um monitor com várias telas reais do mesmo sistema. O trecho do texto escolhe a tela; um trecho também pode pedir uma
 // sequência, e aí o monitor passa por elas uma a uma e para na última. Os rótulos embaixo levam direto a cada tela. A
-// tela nova só entra quando já desceu, pra não piscar vazia.
+// tela nova só entra quando já desceu, pra não piscar vazia. Uma tela pode trazer um vídeo dela em uso: ele toca uma vez ao
+// entrar e para no último quadro; com movimento reduzido fica a imagem.
 
-export type Frame = { src: string; label: string; alt: string };
+export type Frame = {
+  src: string;
+  label: string;
+  alt: string;
+  clip?: string;
+};
 
 export interface FramesProps {
   frames: readonly Frame[];
@@ -79,6 +85,32 @@ export function Frames(
     }
   });
 
+  const videoSlot = el(scope, "div", { class: "work-frames-video-slot" });
+
+  // Mount/replace active video clip when the shown frame provides one (honors prefers-reduced-motion).
+  let currentClip: string | undefined;
+  effect(scope, () => {
+    const clip = frames[shown()]?.clip;
+    if (clip === currentClip) return;
+    currentClip = clip;
+    videoSlot.replaceChildren();
+    if (!clip) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) return;
+
+    const video = document.createElement("video");
+    video.src = clip;
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.setAttribute("aria-hidden", "true");
+    video.className = "work-frames-video";
+    videoSlot.appendChild(video);
+    video.play().catch(() => {
+      // Autoplay blocked or aborted during transition — static poster stays visible beneath.
+    });
+  });
+
   const screen = el(
     scope,
     "div",
@@ -104,39 +136,43 @@ export function Frames(
         },
       }),
     ),
+    videoSlot,
   );
 
-  const caption = el(
-    scope,
-    "figcaption",
-    null,
-    el(
-      scope,
-      "ul",
-      { class: "work-frames-tabs" },
-      ...frames.map((frame, i) =>
-        el(
+  const caption =
+    frames.length > 1
+      ? el(
           scope,
-          "li",
-          null,
+          "figcaption",
+          { class: "work-frames-caption" },
           el(
             scope,
-            "button",
-            {
-              type: "button",
-              "aria-pressed": () => (i === shown() ? "true" : "false"),
-              class: "work-caption-btn",
-              "on:click": () => {
-                stopSequence();
-                wanted.set(i);
-              },
-            },
-            frame.label,
+            "ul",
+            { class: "work-frames-tabs" },
+            ...frames.map((frame, i) =>
+              el(
+                scope,
+                "li",
+                null,
+                el(
+                  scope,
+                  "button",
+                  {
+                    type: "button",
+                    "aria-pressed": () => (i === shown() ? "true" : "false"),
+                    class: "work-caption-btn",
+                    "on:click": () => {
+                      stopSequence();
+                      wanted.set(i);
+                    },
+                  },
+                  frame.label,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    ),
-  );
+        )
+      : null;
 
   return el(
     scope,

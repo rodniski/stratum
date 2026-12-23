@@ -2,6 +2,7 @@
 import { createRouter, effect, type NeuralPreset } from "@stratum/core";
 import { createStage, STOPS } from "./stage";
 import { createWorksShell } from "./works/bench";
+import { createWritingShell } from "./writing/writing";
 
 const router = createRouter(scope);
 router.interceptLinks();
@@ -16,15 +17,31 @@ const worksMount = document.createElement("div");
 worksMount.className = "works-mount";
 let worksScope: ReturnType<typeof scope.child> | null = null;
 
+// Editorial Writing host: mounts on `/writing*`
+const writingMount = document.createElement("div");
+writingMount.className = "writing-mount";
+let writingScope: ReturnType<typeof scope.child> | null = null;
+
 effect(scope, () => {
-  const inWorks = router.path().startsWith("/works");
-  if (inWorks && !worksScope) {
+  const path = router.path();
+  const inWorksNow = path.startsWith("/works");
+  if (inWorksNow && !worksScope) {
     worksScope = scope.child("works-shell");
     worksMount.replaceChildren(createWorksShell(worksScope, router));
-  } else if (!inWorks && worksScope) {
+  } else if (!inWorksNow && worksScope) {
     worksScope.dispose();
     worksScope = null;
     worksMount.replaceChildren();
+  }
+
+  const inWritingNow = path.startsWith("/writing");
+  if (inWritingNow && !writingScope) {
+    writingScope = scope.child("writing-shell");
+    writingMount.replaceChildren(createWritingShell(writingScope, router));
+  } else if (!inWritingNow && writingScope) {
+    writingScope.dispose();
+    writingScope = null;
+    writingMount.replaceChildren();
   }
 });
 
@@ -32,6 +49,8 @@ state labOpen = false
 
 derived currentPath = router.path()
 derived inWorks = currentPath().startsWith("/works")
+derived inWriting = currentPath().startsWith("/writing")
+derived hasSheet = inWorks() || inWriting()
 derived currentStopIndex = stage.activeStop()
 derived currentStop = STOPS[currentStopIndex()] ?? STOPS[0]
 derived isLanding = currentPath() === "/"
@@ -72,7 +91,7 @@ view {
     img.hall-poster(src="/splat/spring.jpg", alt="Stone hall around a spring open to the sea")
     { canvas }
     div.scrim-top(aria-hidden="true")
-    div.scrim-bottom(aria-hidden="true", data-hidden={inWorks()})
+    div.scrim-bottom(aria-hidden="true", data-hidden={hasSheet()})
 
     header.topbar {
       a.brand(href="/", @click=goStop("/")) {
@@ -86,7 +105,7 @@ view {
       }
     }
 
-    main.scene-overlay(data-hidden={inWorks()}) {
+    main.scene-overlay(data-hidden={hasSheet()}) {
       section.arrival-block(data-visible={isLanding() && currentStopIndex() === 0}) {
         h1.arrival-title "RDNSK"
         p.arrival-role {
@@ -104,6 +123,7 @@ view {
     }
 
     { worksMount }
+    { writingMount }
 
     aside.neural-drawer(data-open={labOpen()}, aria-label="Stratum Engine & Neural Field") {
       div.drawer-head {

@@ -41,7 +41,7 @@ export const STOPS: readonly StopDef[] = [
     notes: [
       {
         title: "Stratum Engine",
-        meta: "2026 · Zig Wasm + Native WebGPU Splat + .rdnk",
+        meta: "2026 · Zig Wasm + Native WebGPU Splat + .smx",
         body: "Zero-VDOM UI runtime, deterministic ownership scopes, 16 KB Zig physics kernel, native 1.18M WebGPU Gaussian Splat (living painting resolving into photorealism on approach), and a 3-layer GPU Neural MLP.",
       },
       {

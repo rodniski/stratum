@@ -1,7 +1,7 @@
 /**
- * `.rdnk` Language Compiler — Zero-JSX, Zero-VDOM, Scope-Verified UI Format.
+ * `.smx` Language Compiler — Zero-JSX, Zero-VDOM, Scope-Verified UI Format for Stratum.
  *
- * A `.rdnk` file has up to 3 architectural sections:
+ * A `.smx` file has up to 3 architectural sections:
  *
  *   ---
  *   // TypeScript logic: `state x = 0`, `derived y = x * 2`, `ensure x >= 0`
@@ -129,7 +129,7 @@ function splitSections(source: string): {
   return { script, view, style };
 }
 
-/** Recursive-descent parser for `.rdnk` `view { ... }` blocks. */
+/** Recursive-descent parser for `.smx` `view { ... }` blocks. */
 function parseView(input: string): ViewNode[] {
   let pos = 0;
 
@@ -263,7 +263,7 @@ function parseView(input: string): ViewNode[] {
       tag = input.slice(start, pos);
     } else if (ch !== "." && ch !== "#") {
       throw new Error(
-        `[stratum:.rdnk] Unexpected token "${ch}" at offset ${pos} in view block`,
+        `[stratum:.smx] Unexpected token "${ch}" at offset ${pos} in view block`,
       );
     }
 
@@ -310,7 +310,7 @@ function parseView(input: string): ViewNode[] {
   return nodes;
 }
 
-/** Distinguish a nested `.rdnk` child block from an inline JS expression like `span { count() }`. */
+/** Distinguish a nested `.smx` child block from an inline JS expression like `span { count() }`. */
 function looksLikeChildBlock(inner: string): boolean {
   const trimmed = inner.trim();
   if (!trimmed) return true;
@@ -338,7 +338,7 @@ function looksLikeChildBlock(inner: string): boolean {
   return false;
 }
 
-/** Transform Stratum `.rdnk` script directives (`state`, `derived`, `ensure`). */
+/** Transform Stratum `.smx` script directives (`state`, `derived`, `ensure`). */
 function transformScript(
   script: string,
   diagnostics: CompileDiagnostic[],
@@ -488,7 +488,7 @@ function emitViewNode(
     : `__el(scope, ${JSON.stringify(node.tag)}, ${propsCode})`;
 }
 
-/** Scope CSS selectors to `[data-rdnk-<hash>]` so component styles never leak. */
+/** Scope CSS selectors to `[data-smx-<hash>]` so component styles never leak. */
 function scopeCss(css: string, scopeAttr: string): string {
   return css.replace(/(^|[}\n])\s*([^{}@\n][^{}@]*)\{/g, (_m, lead: string, sel: string) => {
     const scoped = sel
@@ -509,13 +509,13 @@ function scopeCss(css: string, scopeAttr: string): string {
   });
 }
 
-export function compileRdnk(source: string, filename: string): CompileResult {
+export function compileSmx(source: string, filename: string): CompileResult {
   const diagnostics: CompileDiagnostic[] = [];
   const { script, view, style } = splitSections(source);
   const { imports, body } = transformScript(script, diagnostics);
   const ast = view ? parseView(view) : [];
   const hash = hashString(filename);
-  const scopeAttr = style ? `data-rdnk-${hash}` : null;
+  const scopeAttr = style ? `data-smx-${hash}` : null;
   const scopedCss = style && scopeAttr ? scopeCss(style, scopeAttr) : "";
 
   const emittedNodes = ast.map((n) => emitViewNode(n, scopeAttr, diagnostics));
@@ -531,8 +531,8 @@ export function compileRdnk(source: string, filename: string): CompileResult {
     ...imports,
     "",
     scopedCss ? `const __STYLE = ${JSON.stringify(scopedCss)};` : "",
-    `export default function RdnkComponent(scope, props = {}) {`,
-    scopedCss ? `  __mountStyle(scope, ${JSON.stringify(`rdnk-style-${hash}`)}, __STYLE);` : "",
+    `export default function SmxComponent(scope, props = {}) {`,
+    scopedCss ? `  __mountStyle(scope, ${JSON.stringify(`smx-style-${hash}`)}, __STYLE);` : "",
     body,
     `  return ${returnExpr};`,
     `}`,

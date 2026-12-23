@@ -1,17 +1,8 @@
 import { effect, el, type Router, type Scope, signal } from "@stratum/core";
-import {
-  type WorkEntry,
-  type WorkGroup,
-  WORKS,
-  workBySlug,
-} from "../content/works";
+import { type WorkEntry, WORKS, workBySlug } from "../content/works";
 import { WORK_OBJECTS } from "./objects";
 import { createPaintReveal } from "./paint-reveal";
-
-const WORK_GROUPS = [
-  { id: "work", label: "At work" },
-  { id: "home", label: "At home" },
-] as const satisfies readonly { id: WorkGroup; label: string }[];
+import { PLACE_IDS, PLACES } from "./places";
 
 /**
  * Opus's "Bench" architecture ported to pure Stratum (zero React) with
@@ -19,8 +10,8 @@ const WORK_GROUPS = [
  *
  * - Mounted once for all `/works` and `/works/<slug>` routes so the floating
  *   live object on the left NEVER unmounts when entering a work's case study.
- * - Hovering/focusing a work on `/works` paints its real interactive object
- *   into the left atelier space stroke by stroke.
+ * - Hovering/focusing a work (or any product part under a hub) paints its
+ *   real interactive object into the left atelier space stroke by stroke.
  * - Scrolling through `<h2>` headings on `/works/<slug>` drives `chapter` in
  *   real time so the live object responds to each section of the story.
  */
@@ -46,7 +37,7 @@ export function createWorksShell(scope: Scope, router: Router): HTMLElement {
   // Half-light gradient veil: dims the right reading column while leaving the painted hall glowing behind the object
   const veil = el(scope, "div", { class: "works-veil", "aria-hidden": "true" });
 
-  // Left persistent Bench stage (container-type: size so all 6 objects match Castalia's cqw/cqh sizing)
+  // Left persistent Bench stage (container-type: size so all 11 objects match Castalia's cqw/cqh sizing)
   const benchSlot = el(scope, "div", { class: "bench-slot" });
   const benchFrame = el(scope, "div", { class: "bench-frame" }, benchSlot);
 
@@ -151,15 +142,22 @@ function renderWorksIndex(
     el(scope, "h1", { class: "scene-heading" }, "Designs"),
   );
 
-  const groups = WORK_GROUPS.map((group) => {
-    const items = WORKS.filter((w) => w.group === group.id);
+  const groups = PLACE_IDS.map((placeId) => {
+    const place = PLACES[placeId];
+    const items = WORKS.filter((w) => w.place === placeId && !w.partOf);
     if (items.length === 0) return null;
 
     return el(
       scope,
       "section",
-      { class: "works-group", "aria-label": group.label },
-      el(scope, "h2", { class: "works-group-label" }, group.label),
+      { class: "works-place-group", "aria-label": place.name },
+      el(
+        scope,
+        "div",
+        { class: "works-place-head" },
+        el(scope, "h2", { class: "works-place-name" }, place.name),
+        el(scope, "p", { class: "works-place-note" }, place.note),
+      ),
       el(
         scope,
         "ul",
@@ -175,6 +173,53 @@ function renderWorksIndex(
             e.preventDefault();
             router.navigate(`/works/${work.slug}`, { transition: false });
           };
+
+          const parts = WORKS.filter((w) => w.partOf === work.slug);
+          const partsList =
+            parts.length > 0
+              ? el(
+                  scope,
+                  "ul",
+                  { class: "works-parts-list" },
+                  ...parts.map((part) =>
+                    el(
+                      scope,
+                      "li",
+                      null,
+                      el(
+                        scope,
+                        "a",
+                        {
+                          href: `/works/${part.slug}`,
+                          class: "works-part-link",
+                          "data-active": () => (picked() === part.slug ? "" : false),
+                          "@pointerenter": (e: Event) => {
+                            if ((e as PointerEvent).pointerType === "mouse") {
+                              picked.set(part.slug);
+                            }
+                          },
+                          "@focus": () => picked.set(part.slug),
+                          "@click": (e: Event) => {
+                            e.preventDefault();
+                            router.navigate(`/works/${part.slug}`, {
+                              transition: false,
+                            });
+                          },
+                        },
+                        el(scope, "span", { class: "works-part-title" }, part.title),
+                        part.audience
+                          ? el(
+                              scope,
+                              "span",
+                              { class: "works-part-audience" },
+                              `for ${part.audience}`,
+                            )
+                          : null,
+                      ),
+                    ),
+                  ),
+                )
+              : null;
 
           return el(
             scope,
@@ -194,6 +239,7 @@ function renderWorksIndex(
               el(scope, "span", { class: "works-item-title" }, work.title),
               el(scope, "span", { class: "works-item-line" }, work.line),
             ),
+            partsList,
           );
         }),
       ),
@@ -210,30 +256,45 @@ function renderWorkPage(
   work: WorkEntry,
   chapter: ReturnType<typeof signal<number>>,
 ): HTMLElement {
+  const hub = work.partOf ? workBySlug(work.partOf) : undefined;
   const idx = WORKS.indexOf(work);
   const next = WORKS[(idx + 1) % WORKS.length];
+
+  const backHref = hub ? `/works/${hub.slug}` : "/works";
+  const backLabel = hub ? hub.title : "Designs";
 
   const backLink = el(
     scope,
     "a",
     {
-      href: "/works",
+      href: backHref,
       class: "work-back-link",
       "@click": (e: Event) => {
         e.preventDefault();
-        router.navigate("/works", { transition: false });
+        router.navigate(backHref, { transition: false });
       },
     },
     el(scope, "span", { "aria-hidden": "true" }, "← "),
-    "Designs",
+    backLabel,
   );
 
-  const facts: HTMLElement[] = [
+  const facts: HTMLElement[] = [];
+
+  if (work.audience) {
+    facts.push(
+      el(scope, "dt", { class: "fact-label" }, "For"),
+      el(scope, "dd", { class: "fact-val" }, work.audience),
+    );
+  }
+
+  facts.push(
+    el(scope, "dt", { class: "fact-label" }, "Where"),
+    el(scope, "dd", { class: "fact-val" }, PLACES[work.place].name),
     el(scope, "dt", { class: "fact-label" }, "Year"),
     el(scope, "dd", { class: "fact-val" }, String(work.year)),
     el(scope, "dt", { class: "fact-label" }, "Role"),
     el(scope, "dd", { class: "fact-val" }, work.role),
-  ];
+  );
 
   if (work.stack.length > 0) {
     facts.push(
@@ -272,6 +333,21 @@ function renderWorkPage(
 
   const proseHost = el(scope, "div", { class: "work-prose" });
   const headingNodes: HTMLElement[] = [];
+
+  // Keep PaintReveal smooth when clicking internal `/works/...` links inside hub prose
+  scope.listen(proseHost, "click", (ev) => {
+    const e = ev as MouseEvent;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!anchor) return;
+    const href = anchor.getAttribute("href");
+    if (href?.startsWith("/works/")) {
+      e.preventDefault();
+      router.navigate(href, { transition: false });
+    }
+  });
 
   for (const section of work.sections) {
     if (section.heading) {

@@ -3,7 +3,7 @@ import type { Scope } from "./scope";
 
 /**
  * Surgical Native DOM Runtime — Zero VDOM, Zero React.
- * Compiles `.rdnk` templates directly into direct DOM mutations owned by a Scope.
+ * Compiles `.smx` templates directly into direct DOM mutations owned by a Scope.
  */
 
 export type Child =

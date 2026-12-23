@@ -1,13 +1,21 @@
 import "./works.css";
 import { el, type Scope, type Signal } from "@stratum/core";
 import type { WorkObjectId } from "../content/works";
-import { DatabasesDemo } from "./databases";
 import { FolioDemo } from "./folio";
 import { IrisDemo } from "./iris/iris";
-import { M4LabsMonitor, RodoAppMonitor } from "./screens";
+import {
+  ConsultationMonitor,
+  ControlRoomMonitor,
+  InterlockBoard,
+  M4LabsMonitor,
+  NodalMonitor,
+  RodoAppMonitor,
+  SalinaTablet,
+  TinoMonitor,
+} from "./screens";
 
-// Cada obra na forma dela: a TV, o Kindle, os 32 quadrados, a prancha e os monitores. Nenhuma sabe em que página está;
-// todas recebem o trecho do texto que a pessoa está lendo (`chapter`: 0 na abertura e na lista, depois um por subtítulo)
+// Cada obra na forma dela: a TV, o Kindle, a prancha, os monitores e o tablet. Nenhuma sabe em que página está; todas
+// recebem o trecho do texto que a pessoa está lendo (`chapter`: 0 na abertura e na lista, depois um por subtítulo)
 // e cabem num contêiner de tamanho (`cqw`, `cqh`).
 
 export type WorkObjectFactory = (
@@ -40,8 +48,13 @@ export function AnvilPlate(
 export const WORK_OBJECTS: Record<WorkObjectId, WorkObjectFactory> = {
   iris: IrisDemo,
   folio: FolioDemo,
-  databases: DatabasesDemo,
   anvil: AnvilPlate,
   m4labs: M4LabsMonitor,
+  nodal: NodalMonitor,
+  consultation: ConsultationMonitor,
+  salina: SalinaTablet,
+  tino: TinoMonitor,
+  "control-room": ControlRoomMonitor,
+  interlock: InterlockBoard,
   rodoapp: RodoAppMonitor,
 };
