@@ -325,7 +325,8 @@ function looksLikeChildBlock(inner: string): boolean {
   ) {
     return true;
   }
-  if (/^[a-z][a-z0-9-]*(\.[a-zA-Z0-9_-]+|#[a-zA-Z0-9_-]+|\s*\(|\s*\{|\s*["'])/.test(trimmed)) {
+  // Empty parentheses are a call: a signal named `label` must not turn into a <label>.
+  if (/^[a-z][a-z0-9-]*(\.[a-zA-Z0-9_-]+|#[a-zA-Z0-9_-]+|\s*\((?!\s*\))|\s*\{|\s*["'])/.test(trimmed)) {
     const firstWord = trimmed.match(/^[a-z][a-z0-9-]*/)?.[0] ?? "";
     const htmlTags = new Set([
       "div", "span", "p", "a", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -336,7 +337,8 @@ function looksLikeChildBlock(inner: string): boolean {
     ]);
     if (htmlTags.has(firstWord)) return true;
   }
-  return false;
+  // `summary "text"` and `video.clip { ... }` can never be JS, so any tag name works here, known or not.
+  return /^(?!(?:typeof|void|await)\b)[a-z][a-z0-9-]*(?:[.#][a-zA-Z0-9_-]+)*\s*["'{]/.test(trimmed);
 }
 
 /** Transform Stratum `.smx` script directives (`state`, `derived`, `ensure`). */

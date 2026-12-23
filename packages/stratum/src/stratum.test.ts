@@ -72,6 +72,14 @@ style {
     expect(compileSmx(lf.replaceAll("\n", "\r\n"), "n.smx").code).toBe(code);
   });
 
+  test("treats a name followed by a string or a brace as a child, whatever the tag", () => {
+    const view = (inner: string) => compileSmx(`view { div { ${inner} } }`, "t.smx").code;
+    expect(view('summary "More"')).toContain('__el(scope, "summary"');
+    expect(view('video.clip { source(src="a") }')).toContain('__el(scope, "video"');
+    expect(view('typeof "a"')).toContain('() => (typeof "a")');
+    expect(view("label()")).toContain("() => (label())");
+  });
+
   test("compiles mixed { node } expressions alongside sibling elements", () => {
     const src = `---
 const canvas = document.createElement("canvas");

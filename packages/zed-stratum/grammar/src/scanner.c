@@ -253,14 +253,31 @@ static bool looks_like_child_block(TSLexer *lexer) {
     for (unsigned i = 0; length < 11 && i < sizeof(HTML_TAGS) / sizeof(HTML_TAGS[0]); i++) {
       if (equals(word, HTML_TAGS[i])) known = true;
     }
-    if (!known) return false;
+    if (!known) {
+      // Nome seguido de aspas ou de chave nunca é JS, fora estes três operadores.
+      if (equals(word, "typeof") || equals(word, "void") || equals(word, "await")) return false;
+      while (lexer->lookahead == '.' || lexer->lookahead == '#') {
+        advance(lexer);
+        if (!is_class_char(lexer->lookahead)) return false;
+        while (is_class_char(lexer->lookahead)) advance(lexer);
+      }
+      while (is_space(lexer->lookahead)) advance(lexer);
+      c = lexer->lookahead;
+      return c == '"' || c == '\'' || c == '{';
+    }
     if (lexer->lookahead == '.' || lexer->lookahead == '#') {
       advance(lexer);
       return is_class_char(lexer->lookahead);
     }
     while (is_space(lexer->lookahead)) advance(lexer);
     c = lexer->lookahead;
-    return c == '(' || c == '{' || c == '"' || c == '\'';
+    if (c == '(') {
+      // Parênteses vazios são chamada: `label()` é o sinal, não a tag.
+      advance(lexer);
+      while (is_space(lexer->lookahead)) advance(lexer);
+      return lexer->lookahead != ')';
+    }
+    return c == '{' || c == '"' || c == '\'';
   }
   return false;
 }

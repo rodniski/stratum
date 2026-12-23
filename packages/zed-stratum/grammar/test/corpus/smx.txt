@@ -27,6 +27,7 @@ Chave com chamada é expressão, chave com tag é filho
 
 view {
   p { count() }
+  p { label() }
   p { label }
   div { span "oi" }
   div { span { count() } }
@@ -36,6 +37,7 @@ view {
 
 (source_file
   (view
+    (element name: (tag_name) (expression_container (expression)))
     (element name: (tag_name) (expression_container (expression)))
     (element name: (tag_name) (expression_container (expression)))
     (element name: (tag_name) (block (element name: (tag_name) (string))))
@@ -75,16 +77,24 @@ view {
       (block (string) (element name: (tag_name) (class_name) (string))))))
 
 ==================
-Tag fora da lista do compilador cai como expressão
+Tag fora da lista: com parêntese é chamada, com texto ou chave é filho
 ==================
 
-view { div { video(src="a") } }
+view {
+  div { video(src="a") }
+  details { summary "Mais" }
+  div { video.clip { source(src="a") } }
+}
 
 ---
 
 (source_file
   (view
-    (element name: (tag_name) (expression_container (expression)))))
+    (element name: (tag_name) (expression_container (expression)))
+    (element name: (tag_name) (block (element name: (tag_name) (string))))
+    (element name: (tag_name)
+      (block
+        (element name: (tag_name) (class_name) (expression_container (expression)))))))
 
 ==================
 Depois de atributos, chave na linha de baixo é irmã

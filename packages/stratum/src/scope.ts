@@ -14,6 +14,7 @@ export interface Ownable {
   destroy?(): void;
   abort?(): void;
   close?(): void;
+  disconnect?(): void;
 }
 
 export class ScopeDisposedError extends Error {
@@ -90,6 +91,8 @@ export class Scope {
         resource.abort();
       } else if (typeof resource.close === "function") {
         resource.close();
+      } else if (typeof resource.disconnect === "function") {
+        resource.disconnect();
       }
     });
     return resource;
