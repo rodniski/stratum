@@ -544,7 +544,8 @@ function scopeCss(css: string, scopeAttr: string): string {
 
 export function compileSmx(source: string, filename: string): CompileResult {
   const diagnostics: CompileDiagnostic[] = [];
-  const { script, view, style } = splitSections(source);
+  // Clone no Windows chega em CRLF, e o `.` das regexes de diretiva não casa com `\r`.
+  const { script, view, style } = splitSections(source.replaceAll("\r\n", "\n"));
   const { imports, body } = transformScript(script, diagnostics);
   const ast = view ? parseView(view) : [];
   const hash = hashString(filename);

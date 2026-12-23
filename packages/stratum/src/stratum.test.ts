@@ -65,6 +65,13 @@ style {
     expect(res.code).toContain("data-smx-");
   });
 
+  test("compiles directives identically with CRLF line endings", () => {
+    const lf = "---\nstate n = 0\nderived twice = n() * 2\nensure n() >= 0\n---\n\nview {\n  p { twice() }\n}\n";
+    const code = compileSmx(lf, "n.smx").code;
+    expect(code).toContain("const n = __signal(0);");
+    expect(compileSmx(lf.replaceAll("\n", "\r\n"), "n.smx").code).toBe(code);
+  });
+
   test("compiles mixed { node } expressions alongside sibling elements", () => {
     const src = `---
 const canvas = document.createElement("canvas");
