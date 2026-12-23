@@ -28,6 +28,7 @@
     "packages/cpu-lab/**/*.ts",
     "apps/rdnsk-*/**/*.ts",
     "apps/site/src/**/*.ts",
+    "apps/site/scripts/**/*.ts",
     "scripts/**/*.ts"
   ]
 }

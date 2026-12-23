@@ -1,0 +1,73 @@
+---
+import { createMark } from "../mark";
+import { BASE, PAGES, pageUrl } from "./pages";
+
+const { slug, article, headings } = props as unknown as {
+  slug: string;
+  article: Node;
+  headings: { id: string; text: string }[];
+};
+const at = PAGES.findIndex((p) => p.slug === slug);
+const previous = PAGES[at - 1];
+const next = PAGES[at + 1];
+const current = (page: string) => (page === slug ? "page" : null);
+const source = "https://github.com/rodniski/stratum/blob/main/apps/site/content/docs/" + slug + ".md";
+---
+
+view {
+  div.docs {
+    a.skip(href="#content") "Skip to content"
+    header.docs-bar {
+      a.lockup(href={BASE}, aria-label="Stratum home") {
+        {{ createMark() }}
+        span.word "Stratum"
+      }
+      button.search-open(type="button", data-search="", hidden=true) {
+        span "Search"
+        kbd "Ctrl K"
+      }
+      a.bar-link(href="https://github.com/rodniski/stratum") "GitHub"
+    }
+    details.docs-menu {
+      summary {{ PAGES[at]?.title }}
+      nav(aria-label="Docs") {
+        for page in PAGES {
+          a(href={pageUrl(page.slug)}, aria-current={current(page.slug)}) {{ page.title }}
+        }
+      }
+    }
+    nav.docs-side(aria-label="Docs") {
+      for page in PAGES {
+        a(href={pageUrl(page.slug)}, aria-current={current(page.slug)}) {{ page.title }}
+      }
+    }
+    main.docs-main(id="content", tabindex="-1") {
+      {{ article }}
+      footer.docs-end {
+        nav.docs-turn(aria-label="Next pages") {
+          for page in previous ? [previous] : [] {
+            a.turn-back(href={pageUrl(page.slug)}) {
+              small "Previous"
+              span {{ page.title }}
+            }
+          }
+          for page in next ? [next] : [] {
+            a.turn-next(href={pageUrl(page.slug)}) {
+              small "Next"
+              span {{ page.title }}
+            }
+          }
+        }
+        a.docs-edit(href={source}) "Edit this page on GitHub"
+      }
+    }
+    aside.docs-toc {
+      nav(aria-labelledby="toc-title") {
+        p(id="toc-title") "On this page"
+        for heading in headings {
+          a(href={"#" + heading.id}) {{ heading.text }}
+        }
+      }
+    }
+  }
+}

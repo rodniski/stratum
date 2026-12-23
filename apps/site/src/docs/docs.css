@@ -1,0 +1,128 @@
+/* Página de leitura: a marca aparece no tipo, que estreita conforme o título desce de nível. */
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/martian-mono/index.css";
+@import "../site.css";
+
+html { scroll-padding-top: 6rem; }
+/* Só o texto troca entre páginas; a barra e o menu ficam onde estão. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 140ms; }
+
+.docs {
+  display: grid; max-width: 1360px; margin-inline: auto; padding-inline: var(--gutter);
+  grid-template-columns: 12.5rem minmax(0, 44rem) 12.5rem; justify-content: space-between; column-gap: 3rem;
+}
+.skip { position: fixed; z-index: 20; top: .75rem; left: .75rem; padding: .7rem 1rem; background: var(--bone); color: var(--basalt); font-weight: 650; transform: translateY(-200%); }
+.skip:focus { transform: none; }
+
+.docs-bar {
+  grid-column: 1 / -1; position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1.75rem; min-height: 4.5rem;
+  background: var(--basalt); padding-top: env(safe-area-inset-top, 0px);
+}
+.search-open {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 1.25rem; min-height: 44px; padding: 0 .9rem; border-radius: 3px;
+  background: var(--slate); color: var(--ash); transition: background-color 160ms ease;
+}
+.search-open[hidden] { display: none; }
+.search-open[hidden] + .bar-link { margin-left: auto; }
+.search-open kbd { font: 400 .72rem/1 var(--mono); }
+
+.docs-side, .docs-toc nav { position: sticky; top: 6rem; align-self: start; display: grid; }
+.docs-side { padding-block: 1.25rem; }
+.docs-side a, .docs-menu a { display: flex; align-items: center; min-height: 2.5rem; color: var(--ash); text-decoration: none; font-weight: 550; transition: color 160ms ease; }
+.docs a[aria-current] { color: var(--rose); }
+.docs-menu { display: none; }
+
+.docs-main { padding-block: 1.25rem 5rem; min-width: 0; outline: none; }
+.docs-toc { padding-top: 1.75rem; }
+.docs-toc p { font-weight: 650; font-size: .92rem; margin-bottom: .4rem; }
+.docs-toc a { padding-block: .32rem; color: var(--ash); text-decoration: none; font-size: .92rem; line-height: 1.35; transition: color 160ms ease; }
+
+/* ---------- Texto ---------- */
+article h1 { font-size: clamp(2.2rem, 4.6vw, 3.4rem); font-stretch: 125%; line-height: 1.02; }
+article h2 { margin-top: 3.75rem; font-size: 1.75rem; font-stretch: 110%; line-height: 1.15; }
+article h3 { margin-top: 2.5rem; font-size: 1.25rem; font-stretch: 96%; letter-spacing: -.01em; }
+article .docs-lede { margin-top: 1rem; font-size: 1.2rem; line-height: 1.5; color: var(--ash); }
+article p, article ul, article ol { margin-top: 1.1rem; }
+article > * + h2 + p, article h3 + p { margin-top: .7rem; }
+article ul, article ol { padding-left: 1.3rem; list-style: revert; }
+article li + li { margin-top: .4rem; }
+article li::marker { color: var(--rose); }
+article a:not(.anchor) { text-underline-offset: .22em; text-decoration-color: var(--rose); text-decoration-thickness: 1px; }
+.anchor { text-decoration: none; }
+article :not(pre) > code { font: 400 .84em/1.4 var(--mono); padding: .12em .38em; background: var(--slate); border-radius: 3px; overflow-wrap: anywhere; }
+.anchor > code { background: none !important; padding: 0 !important; font-size: .82em !important; }
+article .code { position: relative; margin-top: 1.35rem; }
+article .code pre { overflow-x: auto; padding: 1.1rem 1.25rem; background: var(--slate); font: 400 .8rem/1.75 var(--mono); }
+article .code code { font: inherit; }
+.code-copy {
+  position: absolute; top: .5rem; right: .5rem; min-height: 32px; min-width: 4.4rem; padding: 0 .7rem; border-radius: 3px;
+  background: var(--vein); font: 400 .72rem/1 var(--mono); opacity: 0; transition: opacity 140ms ease;
+}
+.code-copy:focus-visible, .code:focus-within .code-copy { opacity: 1; }
+article .table { margin-top: 1.35rem; overflow-x: auto; }
+article table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+article th { text-align: left; font-weight: 650; }
+article th, article td { padding: .65rem 1.25rem .65rem 0; vertical-align: top; border-bottom: 1px solid var(--slate); }
+article blockquote { margin: 1.35rem 0 0; padding: 1rem 1.25rem; background: #262027; color: var(--rose-pale); }
+article blockquote p { margin: 0; }
+article .example { margin-top: 1.35rem; }
+article .playground .editor { margin-top: 0; }
+article .playground p { margin-top: 0; font-variant-numeric: tabular-nums; }
+article .playground .lab-note { margin-top: .9rem; min-height: 1.6em; }
+article .lab-live button + button { margin-left: .5rem; }
+article .lab-live button ~ :is(p, ul), article .lab-live p + button { margin-top: .75rem; }
+article .lab-live ul { margin-bottom: 0; padding: 0; list-style: none; }
+
+.docs-end { margin-top: 4.5rem; display: grid; gap: 1.75rem; }
+.docs-turn { display: flex; justify-content: space-between; gap: 1rem; }
+.docs-turn a { text-decoration: none; display: grid; gap: .1rem; font-size: 1.2rem; font-weight: 700; font-stretch: 110%; transition: color 160ms ease; }
+.docs-turn small { font-size: .85rem; font-weight: 450; font-stretch: 100%; color: var(--ash); }
+.turn-next { margin-left: auto; text-align: right; }
+.docs-edit { justify-self: start; color: var(--ash); font-size: .92rem; text-underline-offset: .25em; text-decoration-color: var(--vein); }
+
+/* ---------- Busca: abre pelo teclado, então não anima ---------- */
+.search { width: min(36rem, calc(100vw - 2rem)); margin: 12vh auto auto; padding: 0; border: 0; background: var(--slate); color: var(--bone); border-radius: 6px; box-shadow: 0 24px 80px rgb(0 0 0 / .5); }
+.search::backdrop { background: rgb(10 12 14 / .72); }
+.search input { width: 100%; height: 3.5rem; padding: 0 1.25rem; border: 0; background: none; color: inherit; font: 400 1.1rem var(--sans); outline: none; }
+.search input::placeholder { color: #8e9aa1; }
+.search-hits { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.search-hits a { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .7rem 1.25rem; text-decoration: none; }
+.search-hits b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.search-hits small { color: var(--ash); flex: none; }
+.search-hits a[aria-selected="true"] { background: var(--rose); color: var(--basalt); }
+.search-hits a[aria-selected="true"] small { color: inherit; }
+.search-empty { padding: .9rem 1.25rem 1.2rem; color: var(--ash); }
+
+@media (hover: hover) and (pointer: fine) {
+  .docs-side a:hover, .docs-toc a:hover { color: var(--bone); }
+  .docs-turn a:hover { color: var(--rose); }
+  .search-open:hover { background: #2c353a; }
+  .code:hover .code-copy { opacity: 1; }
+  .anchor:hover { text-decoration: underline; text-decoration-color: var(--rose); text-decoration-thickness: 2px; text-underline-offset: .15em; }
+}
+@media (pointer: coarse) { .code-copy { opacity: 1; min-height: 40px; } article .code pre { padding-right: 6rem; } }
+@media (max-width: 1180px) {
+  .docs { grid-template-columns: 12.5rem minmax(0, 1fr); }
+  .docs-toc { display: none; }
+  .docs-main { max-width: 46rem; }
+}
+@media (max-width: 860px) {
+  .docs { grid-template-columns: minmax(0, 1fr); }
+  .docs-side { display: none; }
+  .docs-bar { gap: 1.1rem; }
+  .search-open kbd { display: none; }
+  .docs-menu { display: block; background: var(--slate); }
+  .docs-menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding: 0 1rem; cursor: pointer; font-weight: 650; list-style: none; }
+  .docs-menu summary::-webkit-details-marker { display: none; }
+  .docs-menu summary::after { content: "All pages"; color: var(--ash); font-weight: 450; font-size: .92rem; }
+  .docs-menu nav { padding: 0 1rem .6rem; }
+  .docs-menu a { min-height: 44px; }
+  .docs-main { padding-top: 2.25rem; }
+}
+@media (max-width: 380px) {
+  .docs-bar { gap: .75rem; }
+  .docs-bar .word { font-size: 1.2rem; }
+  .docs-bar .lockup { gap: .5rem; }
+  .search-open { padding-inline: .7rem; }
+}

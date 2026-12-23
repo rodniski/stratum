@@ -28,11 +28,12 @@ view {
       div {
         h2 "Run it"
         p.lede "You need Bun and Zig. This page is the example: it is written in .smx, in apps/site."
+        a.start-link(href={import.meta.env.BASE_URL + "docs/"}) "Read the docs"
         p.start-status "Stratum is at 0.1. It is not on npm yet, and the syntax can still change."
       }
       div.start-side {
         div.commands {
-          { pre }
+          {{ pre }}
           button.btn(type="button", @click=copy) {{ copied() ? "Copied" : "Copy" }}
         }
         div {
@@ -44,7 +45,7 @@ view {
     }
     footer.foot {
       span.lockup {
-        { createMark() }
+        {{ createMark() }}
         span.word "Stratum"
       }
       p {

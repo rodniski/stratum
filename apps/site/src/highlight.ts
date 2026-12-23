@@ -1,6 +1,6 @@
 // Cor de `.smx` pra página, por regex: basta pros exemplos daqui. A de verdade é a gramática de packages/zed-stratum.
 const TOKEN =
-  /(\/\/[^\n]*|^---$)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(state|derived|ensure|view|style|const|import|from|return)\b(?!-)|((?:@|on:)[\w-]+)|([.#][a-zA-Z][\w-]*(?=[\s({.#]))/gm;
+  /(\/\/[^\n]*|^---$)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(state|derived|ensure|view|style|for|in|const|import|from|return)\b(?!-)|((?:@|on:)[\w-]+)|([.#][a-zA-Z][\w-]*(?=[\s({.#]))/gm;
 
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 

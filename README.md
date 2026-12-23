@@ -9,7 +9,7 @@
 
 Stratum is a web framework in Zig and TypeScript, with no virtual DOM. Every listener, animation frame and GPU buffer belongs to a `Scope`, and leaves with it.
 
-**[See it running](https://rodniski.github.io/stratum/)**. The page is written in Stratum, and every demo on it runs the real code: you can edit a component, pull a Zig spring and train a small neural network.
+**[See it running](https://rodniski.github.io/stratum/)** or **[read the docs](https://rodniski.github.io/stratum/docs/)**. The home page is written in Stratum: you can edit a component there, pull a Zig spring and train a small neural network.
 
 > Version 0.1. It is not on npm yet, and the syntax can still change.
 
@@ -29,7 +29,7 @@ const drill = () => depth.set((n) => n + 1);
 view {
   div.core {
     button.drill(@click=drill) "Drill"
-    p.depth { depth() + " " + label() }
+    p.depth {{ depth() + " " + label() }}
   }
 }
 
@@ -55,7 +55,7 @@ The compiler turns each element into one DOM call. When `depth` changes, only th
 
 | Layer | What it does | Where |
 | --- | --- | --- |
-| view | Compiles `.smx` to DOM calls | [`vite/smx-compiler.ts`](packages/stratum/src/vite/smx-compiler.ts) |
+| view | Compiles `.smx` to DOM calls, with keyed loops | [`vite/smx-compiler.ts`](packages/stratum/src/vite/smx-compiler.ts) |
 | signals | Updates only the bindings that read a changed value | [`reactivity.ts`](packages/stratum/src/reactivity.ts) |
 | scope | Owns and cleans up resources | [`scope.ts`](packages/stratum/src/scope.ts) |
 | kernel | Springs and camera in 16 KB of Zig-built WebAssembly, with no allocator | [`kernel/`](kernel/src) |

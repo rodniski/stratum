@@ -1,0 +1,21 @@
+---
+import { createPlayground } from "./playground";
+
+const { source, name } = props as unknown as { source: string; name: string };
+const lab = createPlayground(scope, source, name);
+---
+
+view {
+  div.playground {
+    div.editor {
+      {{ lab.highlight }}
+      {{ lab.input }}
+    }
+    div.lab-live(aria-label="Result") {{ lab.stage }}
+    p.lab-note(role="status", data-error={lab.failed()}) {{ lab.message() }}
+    details.lab-code {
+      summary "Compiled output"
+      pre(tabindex="0") {{ lab.output() }}
+    }
+  }
+}

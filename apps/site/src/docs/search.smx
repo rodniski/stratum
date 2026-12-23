@@ -1,0 +1,23 @@
+---
+import type { createSearch } from "./search";
+
+const { search } = props as unknown as { search: ReturnType<typeof createSearch> };
+derived empty = search.state() === "loading" ? "Loading the index." : search.state() === "failed" ? "The index did not load. Close and open the search to try again." : search.hits().length === 0 ? "Nothing matches. Try fewer words." : ""
+---
+
+view {
+  dialog.search(ref=search.bind, aria-label="Search the docs", @click=search.backdrop) {
+    div.search-box {
+      input(id="search-input", ref=search.bindInput, type="text", enterkeyhint="go", placeholder="Search the docs", autocomplete="off", spellcheck="false", role="combobox", aria-expanded="true", aria-controls="search-hits", aria-activedescendant={"hit-" + search.active()}, @input=search.type, @keydown=search.keys)
+      div.search-hits(id="search-hits", role="listbox", aria-label="Results") {
+        for hit, i in search.hits() {
+          a(id={"hit-" + i()}, role="option", tabindex="-1", href={hit.url}, aria-selected={i() === search.active() ? "true" : "false"}, @click=search.close, @pointermove=() => search.active.set(i())) {
+            b {{ hit.heading }}
+            small {{ hit.heading === hit.page ? "" : hit.page }}
+          }
+        }
+      }
+      p.search-empty(role="status", hidden={empty() === ""}) {{ empty() }}
+    }
+  }
+}

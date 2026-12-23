@@ -5,41 +5,28 @@ import type { Descent } from "./core/descent";
 const { descent } = props as unknown as { descent: Descent };
 
 const LAYERS = [
-  ["view", "direct DOM calls"],
-  ["signals", "no component re-renders"],
-  ["scope", "owns every listener and frame"],
-  ["kernel", "Zig, compiled to Wasm"],
-  ["gpu", "WebGPU compute"],
-] as const;
+  { name: "view", note: "direct DOM calls" },
+  { name: "signals", note: "no component re-renders" },
+  { name: "scope", note: "owns every listener and frame" },
+  { name: "kernel", note: "Zig, compiled to Wasm" },
+  { name: "gpu", note: "WebGPU compute" },
+];
 
-const grab = document.createElement("div");
-grab.className = "grab";
-descent.spinWith(grab);
-
-const labels = document.createElement("nav");
-labels.className = "layer-labels";
-labels.setAttribute("aria-label", "Layers");
-LAYERS.forEach(([name, note], i) => {
-  const link = document.createElement("a");
-  link.href = `#${name}`;
-  link.innerHTML = `<b>${name}</b><small>${note}</small>`;
-  scope.listen(link, "pointerenter", (e) => {
-    if ((e as PointerEvent).pointerType === "mouse") descent.highlight(i);
-  });
-  scope.listen(link, "pointerleave", () => descent.highlight(-1));
-  scope.listen(link, "focus", () => descent.highlight(i));
-  scope.listen(link, "blur", () => descent.highlight(-1));
-  labels.append(link);
-});
+const peek = (layer: number) => () => descent.highlight(layer);
+const hover = (layer: number) => (e: PointerEvent) => {
+  if (e.pointerType === "mouse") descent.highlight(layer);
+};
+const release = peek(-1);
 ---
 
 view {
   header.hero {
     div.hero-bar {
       a.lockup(href="#", aria-label="Stratum") {
-        { createMark("mark-enter") }
+        {{ createMark("mark-enter") }}
         span.word "Stratum"
       }
+      a.bar-link(href={import.meta.env.BASE_URL + "docs/"}) "Docs"
       a.bar-link(href="https://github.com/rodniski/stratum") "GitHub"
     }
     div.hero-pitch {
@@ -49,11 +36,18 @@ view {
       }
       p "A web framework in Zig and TypeScript, with no virtual DOM."
       div.hero-actions {
-        a.cta(href="#start") "Get started"
+        a.cta(href={import.meta.env.BASE_URL + "docs/"}) "Get started"
         a.quiet(href="#view") "Drill down"
       }
     }
-    { labels }
-    { grab }
+    nav.layer-labels(aria-label="Layers") {
+      for layer, i in LAYERS {
+        a(href={"#" + layer.name}, @pointerenter=hover(i()), @pointerleave=release, @focus=peek(i()), @blur=release) {
+          b {{ layer.name }}
+          small {{ layer.note }}
+        }
+      }
+    }
+    div.grab(ref=descent.spinWith)
   }
 }
